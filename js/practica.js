@@ -200,9 +200,10 @@ function avanzarTermica(dt) {                               // dt en segundos de
     const subC = sumergidoCal(), Cw = (cal.agua + EQUIVALENTE) * C_AGUA / 1000, Cl = CAPA * Cw, Cb = (1 - CAPA) * Cw;
     if (subC > 0 && cal.agua > 1) {
         if (!E.mezcla) {
-            E.mezcla = { t: E.tLab, T: c.T, gotas: c.gotas, tAire: E.reg.tSalida != null ? E.tLab - E.reg.tSalida : 0, TSalida: E.reg.TSalida, TBano: E.reg.TBano, segBano: E.reg.segBano || 0, agua: cal.agua };
+            E.mezcla = { t: E.tLab, T: c.T, gotas: c.gotas, tAire: E.reg.tSalida != null ? E.tLab - E.reg.tSalida : 0, TSalida: E.reg.TSalida, TBano: E.reg.TBano, segBano: E.reg.segBano || 0, agua: cal.agua, T1: cal.tFondo };
             if (c.gotas > 0) { cal.tCapa += c.gotas * C_AGUA / 1000 * (c.T - cal.tCapa) / Cl; cal.agua += c.gotas; c.gotas = 0; }
             E.teMax = -99;
+            if (E.frasco.est === 'plato') { frascoA('casa'); anunciar(i18n.t('El frasco vuelve a su sitio.')); }
             cuadernoMezcla();
         }
         const q = Cm / TAU_METAL_CAL * (subC / cuerpo) * (c.T - cal.tCapa) * dt;
@@ -242,9 +243,9 @@ function avanzarPantallas(dt) {                             // dt real
             D.pantalla = nueva; D.estable = D.quietas >= 3;
         }
         if (E.mezcla && nueva > E.teMax) E.teMax = nueva;
-        // Curva de temperatura: en la ESO la sonda apunta sola cada 15 s; en Bachillerato, al pulsar HOLD
-        if (E.cal.agua > 1 && E.curso === 'eso' && E.tLab - E.tCurva >= 15) { E.tCurva = E.tLab; puntoCurva(); }
     }
+    // Curva de temperatura: en la ESO la sonda apunta sola cada 15 s; en Bachillerato, al pulsar HOLD
+    if (E.cal.agua > 1 && E.curso === 'eso' && D.on && E.tLab - E.tCurva >= 15) { E.tCurva = E.tLab - E.tCurva > 30 ? E.tLab : E.tCurva + 15; puntoCurva(); }
     // Balanza: la lectura tarda un momento en pararse
     const bruto = pesoEnPlato(), obj = bruto - B.tara;
     B.pantalla += (obj - B.pantalla) * Math.min(1, dt / 0.12);
@@ -252,7 +253,7 @@ function avanzarPantallas(dt) {                             // dt real
     if (B.estable) B.pantalla = obj;
 }
 function puntoCurva() {
-    E.curva.push({ t: E.tLab, T: E.dig.pantalla });
+    E.curva.push({ t: E.tLab, T: Math.round(E.dig.tSonda * 10) / 10 });
     if (E.curva.length > 60) E.curva.shift();
     cuadernoCurva();
 }
@@ -483,7 +484,7 @@ function teclaTermo(cual) {
     const D = E.dig;
     if (cual === 'on') { D.on = !D.on; anunciar(i18n.t(D.on ? 'Termómetro encendido.' : 'Termómetro apagado.')); }
     else if (D.on) {
-        D.hold = ahora + 2200;
+        D.pantalla = Math.round(D.tSonda * 10) / 10; D.hold = ahora + 900;
         if (E.curso === 'bach' && E.cal.agua > 1) { puntoCurva(); anunciar(i18n.t('Punto apuntado en la curva: {T} °C.', { T: i18n.num(D.pantalla, 1) })); }
         else anunciar(i18n.t('Lectura congelada: {T} °C.', { T: i18n.num(D.pantalla, 1) }));
     }
@@ -527,6 +528,8 @@ function tic(t) {
     if (!E.bloqueado) {
         // el tiempo corre × 10 mientras se espera y a su ritmo real mientras el cilindro caliente va por el aire
         E.factor = (c.est === 'aire' || c.est === 'viaja') && c.T > 40 ? 1 : 10;
+        // el frasco, ya en su sitio tras el calorímetro, se aprieta manteniéndolo pulsado sin moverlo
+        if (arrastre && arrastre.que === 'frasco' && arrastre.era === 'vierte' && !arrastre.movido && E.frasco.est === 'vierte' && ahora - arrastre.t0 > 220) E.frasco.aprieta = true;
         avanzarCilindro(dt);
         const frascoMueve = avanzarFrasco(dt);
         avanzarAgitador(dt);
@@ -548,7 +551,8 @@ function tic(t) {
         if (termo) renderTermometro();
         if (termo || bano || cambia('ojo', E.ojo)) renderVista();
         if (frascoMueve || cambia('frasco', [E.frasco.est, E.frasco.x.toFixed(1), E.frasco.y.toFixed(1), Math.round(E.frasco.agua)].join('|'))) renderFrasco();
-        if (E.fluye || cambia('fluye', !!E.fluye)) renderChorro();
+        const cambiaChorro = cambia('fluye', !!E.fluye);
+        if (E.fluye || cambiaChorro) renderChorro();
         if (cambia('calAgua', [Math.round(nivelCal() * 2), Math.round((E.cal.tCapa - E.cal.tFondo) * 4), c.est].join('|'))) renderCalAgua();
         if (cambia('agit', E.agit.ag.toFixed(1))) renderAgitador();
         if (cambia('boca', [E.tapon.est, E.tapon.x.toFixed(1), E.tapon.y.toFixed(1), c.est === 'cal'].join('|'))) renderBoca();
@@ -650,8 +654,7 @@ function prepararPuntero() {
         else if (que === 'pomo') { if (sinGafas()) return; arrastre = { que, y: q.y, ag: E.agit.ag }; E.agit.auto = 0; }
         else if (que === 'frasco') {
             if (sinGafas()) return;
-            arrastre = { que, dx: q.x - F.x, dy: q.y - F.y, era: F.est };
-            if (F.est === 'vierte') F.aprieta = true;
+            arrastre = { que, dx: q.x - F.x, dy: q.y - F.y, era: F.est, t0: ahora };
         }
         else if (que === 'mandoCalor' || que === 'mandoAgita') { if (sinGafas()) return; arrastre = { que: 'mando', cual: que === 'mandoCalor' ? 'calor' : 'agita' }; }
         else if (que) arrastre = { que };
@@ -679,7 +682,7 @@ function prepararPuntero() {
         else if (a.que === 'tapon') { T.est = 'aire'; T.x = clamp(q.x - a.dx, 34, W - 34); T.y = clamp(q.y - a.dy, 60, APOYO); }
         else if (a.que === 'frasco') {
             const x = clamp(q.x - a.dx, 60, W - 60), y = clamp(q.y - a.dy, 300, APOYO);
-            if (Math.hypot(x - POSE_F.x, y - POSE_F.y) < (F.est === 'vierte' ? 90 : 62)) { F.est = 'vierte'; F.x = POSE_F.x; F.y = POSE_F.y; F.aprieta = true; }
+            if (Math.hypot(x - POSE_F.x, y - POSE_F.y) < (F.est === 'vierte' ? 90 : 62)) { F.est = 'vierte'; F.x = POSE_F.x; F.y = POSE_F.y; if (a.era !== 'vierte') F.aprieta = true; }
             else { F.est = 'aire'; F.x = x; F.y = y; F.aprieta = false; }
         } else if (a.que === 'mando') {
             const v = valorMando(a.cual, q);
@@ -715,6 +718,10 @@ function prepararPuntero() {
     };
     cont.addEventListener('pointerup', fin);
     cont.addEventListener('pointercancel', fin);
+    // Con el dedo: si se ha cogido algo del banco, la página no se desplaza (touch-action no basta dentro de un SVG)
+    const sinDesplazar = e => { if (arrastre && arrastre.que !== 'banco' && e.cancelable) e.preventDefault(); };
+    cont.addEventListener('touchstart', sinDesplazar, { passive: false });
+    cont.addEventListener('touchmove', sinDesplazar, { passive: false });
 
     // Teclado sobre los objetos del banco
     cont.addEventListener('keydown', e => {
@@ -738,7 +745,7 @@ function prepararPuntero() {
                     const sig = { mesa: 'balanza', balanza: 'bano', bano: 'cal' }[c.previo];
                     if (sig === 'cal' && E.tapon.est === 'puesto') { c.est = c.previo; aviso(i18n.t('Quita antes el tapón del calorímetro.')); }
                     else if (sig === 'balanza' && F.est === 'plato') { c.est = c.previo; aviso(i18n.t('El plato está ocupado por el frasco.')); }
-                    else irA(sig);
+                    else { irA(sig); c.rapido = true; }
                 }
             } else hecho = false;
         }

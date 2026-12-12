@@ -147,6 +147,7 @@ function crearLienzo() {
     capa.cil = K.g(svg);
     interactivo(capa.cil, i18n.t('Cilindro de metal, colgado de un hilo. Intro: llevarlo al siguiente sitio. S: sacudirlo.'));
     capa.cilDibujo = K.g(capa.cil);
+    capa.cilZona = zona(capa.cil, 0, 0, 10, 10);
     capa.cilFoco = marcoFoco(capa.cil, 0, 0, 10, 10, 8);
     capa.gotas = K.g(svg, { 'pointer-events': 'none' });
     capa.mano = K.g(svg, { 'pointer-events': 'none' });
@@ -324,10 +325,12 @@ function renderCilindro() {
     const enBano = enVaso(c), enCal = c.x === XC && c.y + c.L > CAL.tapa - 4 && c.est !== 'mesa';
     vaciar(capa.cilDibujo); vaciar(capa.cilBano); vaciar(CAL.gDentro); vaciar(capa.hiloBano); vaciar(capa.lazo); vaciar(capa.mano); vaciar(capa.cilVaho);
     const destino = enBano ? capa.cilBano : capa.cilDibujo;
-    const piv = c.est === 'aire' || c.est === 'viaja' ? [c.x - Math.sin(c.ang) * 0, c.y - HILO] : null;       // la mano
+    // la mano: si el cilindro sube mucho, recoge hilo para no salirse del banco
+    const yMano = Math.max(c.y - HILO, Math.min(28, c.y - 16));
+    const piv = c.est === 'aire' || c.est === 'viaja' ? [c.x, yMano] : null;
     const dib = (p, recorte) => {
         const g = K.g(p, recorte ? { 'clip-path': `url(#${recorte})` } : {});
-        const r = K.g(g, piv ? { transform: `rotate(${(-ang).toFixed(2)} ${c.x} ${c.y - HILO})` } : {});
+        const r = K.g(g, piv ? { transform: `rotate(${(-ang).toFixed(2)} ${c.x} ${yMano})` } : {});
         K.cilindro(r, c.x, c.y, C.mat, C.h, C.id);
         if (c.gotas > 0.03) {
             const yb = c.y + c.L, n = c.gotas > .8 ? 4 : c.gotas > .45 ? 3 : c.gotas > .2 ? 2 : 1, s = Math.min(1, .55 + c.gotas * .5);
@@ -348,10 +351,10 @@ function renderCilindro() {
         K.el('ellipse', { cx: c.x, cy: YV - 9, rx: 4, ry: 9, fill: 'none', stroke: '#f4f1e6', 'stroke-width': 1.8 }, capa.lazo);
         K.el('ellipse', { cx: c.x, cy: YV - 9, rx: 4, ry: 9, fill: 'none', stroke: '#8d8672', 'stroke-width': 1.8, 'stroke-dasharray': '1.2 2.2', opacity: .8 }, capa.lazo);
     } else if (piv) {
-        const g = K.g(capa.cilDibujo, { transform: `rotate(${(-ang).toFixed(2)} ${c.x} ${c.y - HILO})` });
-        K.hilo(g, c.x, c.y - HILO, c.x, c.y + 2, true);
+        const g = K.g(capa.cilDibujo, { transform: `rotate(${(-ang).toFixed(2)} ${c.x} ${yMano})` });
+        K.hilo(g, c.x, yMano, c.x, c.y + 2, true);
         if (enCal) capa.cilDibujo.insertBefore(g, capa.cilDibujo.firstChild);
-        K.mano(capa.mano, c.x, c.y - HILO - 6);
+        K.mano(capa.mano, c.x, yMano - 6);
     } else if (c.est === 'cal') {
         // el hilo sube por la boca; sin tapón, cae por fuera y queda sobre la tapa
         K.hilo(CAL.gDentro, XC, CAL.tapa + 10, XC, c.y + 2);
@@ -376,7 +379,7 @@ function renderCilindro() {
     if (c.est === 'mesa') K.sombra(capa.cilSombra, c.x, K.CIL_W, .32);
     else if (c.est === 'balanza') K.el('ellipse', { cx: c.x + 2, cy: PLATO + 1, rx: K.CIL_W / 2 + 2, ry: 2, fill: '#141d25', opacity: .4, filter: 'url(#kS2)' }, capa.cilSombra);
     // zona de foco del teclado
-    const f = capa.cilFoco; f.setAttribute('x', c.x - K.CIL_W / 2 - 6); f.setAttribute('y', c.y - 6); f.setAttribute('width', K.CIL_W + 12); f.setAttribute('height', c.L + 12);
+    [capa.cilFoco, capa.cilZona].forEach(f => { f.setAttribute('x', c.x - K.CIL_W / 2 - 6); f.setAttribute('y', c.y - 6); f.setAttribute('width', K.CIL_W + 12); f.setAttribute('height', c.L + 12); });
     capa.cil.style.pointerEvents = c.est === 'viaja' ? 'none' : '';
 }
 // Gotas que caen o salen despedidas
