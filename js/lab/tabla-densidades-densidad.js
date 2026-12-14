@@ -55,9 +55,9 @@
   var dyn = defs;
   function fuera() { return document.createElementNS(NS, 'g'); }   // capa que no se ve (partes que no son de este material)
   var i18n = {
-    lang: 'es',
-    t: function (s, p) { s = MAPA[s] != null ? MAPA[s] : s; return p ? s.replace(/\{(\w+)\}/g, function (_, k) { return p[k]; }) : s; },
-    num: function (n, d) { return n.toFixed(d).replace('.', ','); }
+    lang: (window.i18n && window.i18n.lang) || 'es',
+    t: function (s, p) { var G = window.i18n; if (MAPA[s] != null) s = MAPA[s]; else if (G && G.t) return G.t(s, p); return p ? s.replace(/\{(\w+)\}/g, function (_, k) { return p[k]; }) : s; },
+    num: function (n, d) { var x = n.toFixed(d); return i18n.lang === 'en' ? x : x.replace('.', ','); }
   };
   var _t = function (s, p) { return i18n.t(s, p); };
   function abrir(padre, o, ox, oy) {

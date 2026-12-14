@@ -49,7 +49,7 @@ function crearLienzo() {
         { x: XB, texto: i18n.t('Balanza · 0,1 g') },
         { x: XP, texto: i18n.t('Placa calefactora') },
         { x: 700, texto: i18n.t('Calorímetro · vista en corte') }] });
-    const T = {}; T.DENSIDADES = i18n.t('CALOR ESPECÍFICO'); T['a 20 °C'] = ''; T['g/cm³'] = 'J/(kg·K)'; T.Material = i18n.t('Material');
+    const T = {}; T.DENSIDADES = i18n.t('CALOR ESPECÍFICO'); T['a 20 °C'] = ''; T['g/cm³'] = 'J/(kg·K)'; T.Material = i18n.t('Material'); T['Tabla de densidades a 20 °C, en g/cm³'] = i18n.t('Tabla de calores específicos, en J/(kg·K)');
     window.LAB.tablaDensidades(svg, { x: 10, y: 14, escala: .9, decimales: 0, textos: T,
         filas: [{ nombre: i18n.t('Agua'), rho: C_AGUA }].concat(ORDEN_TABLA.map(k => ({ nombre: i18n.t(METALES[k].nombre), rho: METALES[k].c }))) });
     capa.crono = K.g(svg);
@@ -171,7 +171,7 @@ function renderBalanza() {
     const g = capa.balPant; vaciar(g);
     const B = E.bal; if (!B.on) return;
     const x0 = XB - 110, top = APOYO - 50, d = Math.round(B.pantalla * 10) / 10;
-    K.lcd(g, x0 + 112, top + 16, (d < -0.05 ? '-' : '') + Math.abs(d).toFixed(1).replace('.', ','), 18);
+    K.lcd(g, x0 + 112, top + 16, (d < -0.05 ? '-' : '') + Math.abs(d).toFixed(1).replace('.', i18n.lang === 'en' ? '.' : ','), 18);
     K.txt(g, x0 + 122, top + 34, 'g', { 'font-size': 15, 'font-weight': 700, fill: '#161d18' });
     K.el('circle', { cx: x0 + 24, cy: top + 19, r: 2.8, fill: '#161d18', opacity: B.estable ? .9 : .15 }, g);
     if (B.tara !== 0 && Math.abs(d) < 0.05) K.txt(g, x0 + 19, top + 35, '→0←', { 'font-size': 10, 'font-weight': 700, fill: '#161d18' });
@@ -314,7 +314,7 @@ function renderBoca() {
 }
 function renderTermoDigital() {
     const D = E.dig;
-    K.termoPantalla(TD, { on: D.on, lectura: D.pantalla.toFixed(1).replace('.', ','), estable: D.estable, hold: ahora < D.hold, rotFijo: i18n.t('FIJO') });
+    K.termoPantalla(TD, { on: D.on, lectura: D.pantalla.toFixed(1).replace('.', i18n.lang === 'en' ? '.' : ','), estable: D.estable, hold: ahora < D.hold, rotFijo: i18n.t('FIJO') });
 }
 
 // ── Cilindro ───────────────────────────────────────────────

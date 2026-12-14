@@ -52,9 +52,9 @@
   var dyn = defs;
   function fuera() { return document.createElementNS(NS, 'g'); }   // capa que no se ve (partes que no son de este material)
   var i18n = {
-    lang: 'es',
-    t: function (s, p) { s = MAPA[s] != null ? MAPA[s] : s; return p ? s.replace(/\{(\w+)\}/g, function (_, k) { return p[k]; }) : s; },
-    num: function (n, d) { return n.toFixed(d).replace('.', ','); }
+    lang: (window.i18n && window.i18n.lang) || 'es',
+    t: function (s, p) { var G = window.i18n; if (MAPA[s] != null) s = MAPA[s]; else if (G && G.t) return G.t(s, p); return p ? s.replace(/\{(\w+)\}/g, function (_, k) { return p[k]; }) : s; },
+    num: function (n, d) { var x = n.toFixed(d); return i18n.lang === 'en' ? x : x.replace('.', ','); }
   };
   var _t = function (s, p) { return i18n.t(s, p); };
   function abrir(padre, o, ox, oy) {
@@ -244,7 +244,7 @@
       var tk = TECLAS[q[1]], b = el('g', { id: 'tecla-' + q[1], tabindex: 0, role: 'button', 'aria-label': q[1] === 'on' ? _t('Encender o apagar la balanza') : _t('Tarar la balanza') }, g);
       b.style.cursor = 'pointer';
       el('rect', { x: tk.x, y: top + 13, width: tk.w, height: 24, rx: 5, fill: 'url(#gTecla)', stroke: '#7d8a95' }, b);
-      txt(b, tk.x + tk.w / 2, top + 30, q[0], { 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#14202b' });
+      txt(b, tk.x + tk.w / 2, top + 30, _t(q[0]), { 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#14202b' });
       el('rect', { x: tk.x - 6, y: top + 6, width: tk.w + 12, height: 38, fill: 'transparent' }, b);
     });
     el('rect', { x: BCX - 18, y: top - 10, width: 36, height: 10, fill: '#5c6872' }, g);

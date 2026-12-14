@@ -11,7 +11,10 @@
   var TINTA = '#14202b';
 
   function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
-  function txt(p, x, y, s, a) { var t = el('text', Object.assign({ x: x, y: y, 'font-family': FAM, fill: TINTA }, a || {}), p); t.textContent = s; return t; }
+  // Los rótulos con letras pasan por i18n.t (si no hay traducción, se quedan igual).
+  function txt(p, x, y, s, a) { var t = el('text', Object.assign({ x: x, y: y, 'font-family': FAM, fill: TINTA }, a || {}), p); t.textContent = window.i18n && /[A-Za-zÁÉÍÓÚáéíóúñ]{2}/.test(s) ? i18n.t(String(s)) : s;
+    if (window.i18n && i18n.lang === 'en') t.textContent = t.textContent.replace(/(\d),(\d)/g, '$1.$2');   // en inglés, punto decimal
+    return t; }
   function g(p, a) { return el('g', a || {}, p); }
   function pol(cx, cy, r, deg) { var a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
   function f(n) { return Math.round(n * 100) / 100; }
