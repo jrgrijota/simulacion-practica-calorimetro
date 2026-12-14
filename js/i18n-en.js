@@ -259,7 +259,7 @@ window.I18N_EN = {
   "Sin fugas, la temperatura habría llegado a <b>{t} °C</b> en el instante de la mezcla. Con ese valor, c = <b>{c} J/(kg·K)</b>.": "Without losses, the temperature would have reached <b>{t} °C</b> at the moment of mixing. With that value, c = <b>{c} J/(kg·K)</b>.",
   "Después del máximo la temperatura baja despacio, porque se escapa calor. Pon la regla sobre esos puntos y alárgala hacia atrás, hasta el instante de la mezcla.": "After the maximum the temperature falls slowly, because heat escapes. Lay the ruler over those points and extend it backwards to the moment of mixing.",
   "Tu regla marca allí <b>{t} °C</b>.": "Your ruler reads <b>{t} °C</b> there.",
-  "En Bachillerato los puntos los apuntas tú: pulsa HOLD en el termómetro digital cada 15 s.": "At A level you record the points yourself: press HOLD on the digital thermometer every 15 s.",
+  "En Bachillerato los puntos los apuntas tú: pulsa HOLD en el termómetro digital cada 15 s.": "In the sixth form you record the points yourself: press HOLD on the digital thermometer every 15 s.",
   "La sonda apunta un punto cada 15 s desde que hay agua en el calorímetro.": "The probe records a point every 15 s once there is water in the calorimeter.",
   "Temperatura del agua fría antes de meter el metal. Si sube poco a poco, es que el agua se templa con el aire de la sala.": "Temperature of the cold water before the metal goes in. If it rises slowly, the water is warming up with the air of the room.",
   "La temperatura sube deprisa mientras el metal cede calor y se queda quieta en el equilibrio. Lo más alto que ha marcado: <b>{t} °C</b>.": "The temperature rises quickly while the metal gives off heat and stays still at equilibrium. The highest it has read: <b>{t} °C</b>.",
