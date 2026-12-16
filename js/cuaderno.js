@@ -45,7 +45,7 @@ const PREGUNTA = [
 let CU = {};
 function cuadernoNuevo() {
     CU = { txt: {}, uni: {}, val: {}, ok: {}, tec: null, comp: {}, compOk: false, aspecto: '', aspOk: false, resp: null, terminado: false,
-        guionAbierto: false, regla: null, reglaOk: false, teExt: null, tecGraf: null, calc: null };
+        rev: {}, intComp: 0, intAsp: 0, intResp: 0, resp1: null, guionAbierto: false, regla: null, reglaOk: false, teExt: null, tecGraf: null, calc: null };
     cerrarGrafica(); cerrarCalculo();
 }
 
@@ -66,8 +66,10 @@ function pasoActual() {
 function subPaso() {
     const p = pasoActual(), c = E.cil, F = E.frasco, B = E.bal, D = E.dig, T = E.tapon, t = s => i18n.t(s);
     if (E.reg.mojado) return t('El cilindro se ha pesado mojado y esa masa no vale. Empieza de nuevo con ↺.');
+    if (p >= 1 && p <= 3 && aguaSinTara()) return t('Has echado agua sin poner antes la balanza a cero con el frasco lleno encima: ya no se puede saber cuánta hay. Empieza de nuevo con ↺.');
     if (p === 1) {
         if (!B.on) return t('Enciende la balanza: pulsa su tecla ON.');
+        if (c.est === 'balanza' && Math.abs(B.pantalla - E.cilindro.masa) > 0.06 && B.estable) return t('La balanza no estaba a cero cuando pusiste el cilindro. Quítalo del plato, pulsa TARA con el plato vacío y vuelve a ponerlo.');
         if (c.est === 'balanza') return t('Apunta en el cuaderno la masa que marca la balanza, con su unidad.');
         if (Math.abs(B.pantalla) > 0.05) return t('La balanza no marca cero con el plato vacío: pulsa TARA para ponerla a cero.');
         return t('Coge el cilindro por el hilo y llévalo al plato de la balanza.');
@@ -131,12 +133,12 @@ function renderGuion() {
 
 // ── Leer lo que escribe el alumno ──────────────────────────
 function leerNumero(texto) {
-    const m = /^(-?\d+(?:[.,]\d+)?)$/.exec(String(texto || '').trim().replace('−', '-').replace(/\s+/g, ''));
+    const m = /^(-?\d+(?:[.,]\d+)?)$/.exec(String(texto || '').trim().replace('−', '-').replace(/\s+/g, '').replace(/['’´]/, ','));
     if (!m) return null;
     const num = m[1].replace(',', '.');
     return { x: parseFloat(num), dec: num.includes('.') ? num.split('.')[1].length : 0 };
 }
-function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()º°]/g, '').replace(/−/g, '-').replace('julios', 'j').replace('julio', 'j').replace('grados', ''); }
+function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()º°]/g, '').replace(/−/g, '-').replace('julios', 'j').replace('julio', 'j').replace(/^gramos?$/, 'g').replace(/^(grados)?(celsius|cent[ií]grados)$/, 'c'); }
 
 function aguaMinima() { return 120; }
 let pintando = false;
@@ -145,30 +147,35 @@ function comprobar(id) {
     if (pintando || !texto || CU.ok[id]) return;
     const T = (s, v) => i18n.t(s, v), n1 = v => i18n.num(v, 1);
     const bien = msg => { CU.ok[id] = true; CU.tec = { tipo: 'bien', msg }; };
-    const revisa = msg => { CU.ok[id] = false; CU.tec = { tipo: 'revisa', msg }; };
+    const revisa = msg => { CU.ok[id] = false; CU.tec = { tipo: 'revisa', msg }; CU.rev[id] = (CU.rev[id] || 0) + 1; };
     const hecho = () => { renderGuion(); renderCuaderno(true); if (CU.tec) anunciar((CU.tec.tipo === 'bien' ? '' : T('Revisa:') + ' ') + CU.tec.msg); };
-    const e = leerNumero(texto), u = unidad(CU.uni[id]);
+    const e = leerNumero(texto), u = unidad(CU.uni[id]), uTal = String(CU.uni[id] || '').trim();
     const c = E.cil, D = E.dig, B = E.bal, F = E.frasco, C = E.cilindro;
     if (E.reg.mojado) { revisa(T('El cilindro se ha pesado mojado: las gotas también pesan y esa masa no vale. Hay que empezar de nuevo (↺).')); return hecho(); }
 
     if (!e) { revisa(T('En la primera casilla escribe solo el número, por ejemplo {ej}. La unidad va en la casilla de al lado.', { ej: n1(21.5) })); return hecho(); }
-    if (!u) { revisa(T('Falta la unidad: un número sin unidad no dice qué has medido. Escríbela en la casilla de al lado.')); return hecho(); }
+    if (!uTal) { revisa(T('Falta la unidad: un número sin unidad no dice qué has medido. Escríbela en la casilla de al lado.')); return hecho(); }
     const x = e.x;
 
     if (id === 'mm' || id === 'ma') {
         if (u === 'kg') { revisa(T('La balanza marca gramos: apunta lo que lees, en g. A kilogramos pasarás al calcular.')); return hecho(); }
+        if (u === 'gr' || u === 'grs' || u === 'gs') { revisa(T('El símbolo del gramo es una g sola, sin más letras ni punto.')); return hecho(); }
         if (u !== 'g') { revisa(T('Revisa la unidad: la balanza mide la masa en gramos (g).')); return hecho(); }
+        if (uTal === 'G') { revisa(T('El símbolo del gramo se escribe con minúscula: g.')); return hecho(); }
         if (!B.on) { revisa(T('La balanza está apagada: enciéndela con ON.')); return hecho(); }
     }
     if (id === 't1' || id === 't2' || id === 'te') {
         if (u === 'k') { revisa(T('Los dos termómetros marcan grados Celsius: apunta lo que lees, en °C.')); return hecho(); }
+        if (u === '' || u === 'grados') { revisa(T('Grados, ¿de qué escala? Los termómetros miden en grados Celsius: escribe °C.')); return hecho(); }
         if (u !== 'c') { revisa(T('Revisa la unidad: los termómetros miden en grados Celsius (°C).')); return hecho(); }
+        if (/^c$/i.test(uTal)) { revisa(T('Falta el circulito del grado: el símbolo es °C. La C sola es otra unidad, el culombio.')); return hecho(); }
     }
 
     if (id === 'mm') {
         if (c.est !== 'balanza') revisa(T('Pon el cilindro en el plato de la balanza: llévalo colgado de su hilo y suéltalo encima.'));
         else if (!B.estable) revisa(T('Espera a que la lectura de la balanza se pare.'));
-        else if (Math.abs(B.pantalla - C.masa) > 0.06) revisa(T('La balanza no marcaba cero antes de poner el cilindro, así que marca de más. Quita el cilindro, pulsa TARA y vuelve a pesarlo.'));
+        else if (B.pantalla - C.masa < -0.06) revisa(T('Has pulsado TARA con el cilindro encima y la balanza lo descuenta: por eso no marca su masa. Quita el cilindro, pulsa TARA con el plato vacío y vuelve a pesarlo.'));
+        else if (B.pantalla - C.masa > 0.06) revisa(T('La balanza no marcaba cero antes de poner el cilindro, así que marca de más. Quita el cilindro, pulsa TARA y vuelve a pesarlo.'));
         else if (e.dec > 1) revisa(T('Sobran cifras: esta balanza solo da décimas de gramo.'));
         else if (Math.abs(x - B.pantalla) > 0.051) revisa(T('Revisa: copia el número de la pantalla de la balanza, con su decimal.'));
         else if (e.dec === 0) revisa(T('Faltan cifras: escribe {v}. El cero también es una cifra que da la balanza.', { v: n1(B.pantalla) }));
@@ -256,6 +263,7 @@ function comprobarCompatibles() {
     const T = (s, v) => i18n.t(s, v), esp = compatibles(), mios = ORDEN_TABLA.filter(k => CU.comp[k]);
     const igual = esp.length === mios.length && esp.every(k => mios.includes(k));
     const c = CU.val.cSI, d = dudaRelativa(), lo = i18n.num(c * (1 - d), 0), hi = i18n.num(c * (1 + d), 0);
+    CU.intComp++;
     if (!igual) CU.tec = { tipo: 'revisa', msg: T('Revisa: marca todos los metales de la tabla cuyo valor cae entre {lo} y {hi} J/(kg·K), y solo esos. Si no cae ninguno, no marques ninguno.', { lo, hi }) };
     else {
         CU.compOk = true;
@@ -269,6 +277,7 @@ function elegirAspecto(mat) {
     const T = (s, v) => i18n.t(s, v), real = E.cilindro.mat, m = metalReal(), c = CU.val.cSI;
     CU.aspecto = mat;
     if (!mat) return;
+    CU.intAsp++;
     if (mat !== real) CU.tec = { tipo: 'revisa', msg: compatibles().includes(mat) ? T('Su valor encaja con el tuyo, pero compara los dos cilindros: el {m} es {a}.', { m: T(METALES[mat].nombre).toLowerCase(), a: T(METALES[mat].aspecto) }) : T('Compara despacio: ese metal no encaja ni con tu valor ni con el aspecto del cilindro.') };
     else {
         CU.aspOk = true;
@@ -279,7 +288,7 @@ function elegirAspecto(mat) {
 }
 function elegirRespuesta(k) {
     if (pasoActual() !== 9 || !CU.aspOk) return;
-    CU.resp = k;
+    CU.resp = k; CU.intResp++; if (CU.resp1 == null) CU.resp1 = k;
     if (PREGUNTA[k].ok) { CU.terminado = true; CU.tec = null; }
     anunciar(i18n.t(PREGUNTA[k].exp));
     renderGuion(); renderCuaderno();
@@ -716,6 +725,12 @@ function exportarCSV() {
     filas.push(cab.concat([T('Calor ganado por el agua y el calorímetro'), v('q'), u('q')]));
     filas.push(cab.concat([T('Calor específico del metal'), v('c'), u('c')]));
     filas.push(cab.concat([T('Metal'), CU.aspOk ? T(METALES[CU.aspecto].nombre) : '', '']));
+    const nRev = Object.keys(CU.rev).reduce((s, k) => s + CU.rev[k], 0);
+    filas.push(cab.concat([T('Correcciones del técnico'), nRev, '']));
+    filas.push(cab.concat([T('Metales compatibles: intentos'), CU.intComp, '']));
+    filas.push(cab.concat([T('Muestrario: intentos'), CU.intAsp, '']));
+    filas.push(cab.concat([T('Pregunta final: primera respuesta'), CU.resp1 == null ? '' : T(PREGUNTA[CU.resp1].txt || PREGUNTA[CU.resp1].t || ''), '']));
+    filas.push(cab.concat([T('Pregunta final: intentos'), CU.intResp, '']));
     if (CU.reglaOk) filas.push(cab.concat([T('Temperatura de equilibrio extrapolada'), i18n.num(CU.teExt, 1), '°C']));
     filas.push([]); filas.push(['t (s)', 'T (°C)']);
     const P = puntosCurva();

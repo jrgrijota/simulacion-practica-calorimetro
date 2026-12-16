@@ -262,6 +262,8 @@ function puntoCurva() {
     if (E.curva.length > 60) E.curva.shift();
     cuadernoCurva();
 }
+// Se ha echado agua sin haber puesto antes la balanza a cero con el frasco lleno: ya no hay forma de saber cuánta
+function aguaSinTara() { return E.cal.agua >= 1 && (!E.bal.on || Math.abs(E.bal.tara - (M_FRASCO + AGUA_FRASCO)) > 0.15); }
 function pesoEnPlato() {
     let m = 0;
     if (E.cil.est === 'balanza') m += E.cilindro.masa + E.cil.gotas;
@@ -491,6 +493,11 @@ function avanzarFrasco(dt) {
             // el agua del frasco entra a su temperatura y el vaso, que estaba a la de la sala, la templa un poco
             const antes = cal.agua + EQUIVALENTE, T = (antes * cal.tFondo + g * C.tAgua) / (antes + g);
             cal.agua += g; F.agua -= g; cal.tFondo = T; cal.tCapa = T;
+            if (guiada() && CU.ok.ma) {   // el agua apuntada ya no es la que hay
+                CU.ok.ma = false; CU.txt.ma = '';
+                CU.tec = { tipo: 'revisa', msg: i18n.t('Has echado más agua después de apuntarla: la masa que tenías ya no vale. Vuelve a poner el frasco en el plato y apunta la nueva.') };
+                anunciar(CU.tec.msg); renderGuion(); renderCuaderno();
+            }
             E.fluye = 1;
         }
         return true;
@@ -593,6 +600,7 @@ function tic(t) {
         // el tiempo corre × 10 mientras se espera y a su ritmo real mientras el cilindro caliente va por el aire
         // y también recién metido en el calorímetro, hasta que se pone el tapón (da tiempo a taparlo)
         E.factor = ((c.est === 'aire' || c.est === 'viaja') && c.T > 40) || (E.mezcla && E.tapon.est !== 'puesto' && E.tLab - E.mezcla.t < 40) ? 1 : 10;
+        deslizarBanco(dt);
         avanzarCilindro(dt);
         const frascoMueve = avanzarFrasco(dt);
         avanzarAgitador(dt);
@@ -673,7 +681,14 @@ function posPulso(q) {
 }
 
 // ── Ratón, dedo y teclado ──────────────────────────────────
-let arrastre = null;
+let arrastre = null, moverArrastre = null;
+function deslizarBanco(dt) {
+    const a = arrastre;
+    if (!a || !a.pan || !a.ult || !a.movido) return;
+    const x = clamp(E.panX + a.pan * 420 * dt, 0, 206);
+    if (x === E.panX) return;
+    E.panX = x; ajustar(true); moverArrastre(a.ult); actualizarMandos();
+}
 function puntoBanco(e) {
     const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
     return p.matrixTransform(svg.getScreenCTM().inverse());
@@ -738,7 +753,7 @@ function prepararPuntero() {
         cont.classList.add('cogiendo');
         if (arrastre.que !== 'banco') { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ } e.preventDefault(); }
     });
-    cont.addEventListener('pointermove', e => {
+    const mover = e => {
         const a = arrastre;
         if (!a || e.pointerId !== a.id) return;
         if (a.que === 'banco') {
@@ -746,6 +761,12 @@ function prepararPuntero() {
             if (Math.abs(e.clientX - a.cx) > 8) a.movido = true;
             if (a.movido) { E.panX = clamp(a.pan0 - (e.clientX - a.cx) / s, 0, 206); ajustar(true); }
             return;
+        }
+        // en el móvil el banco se ve por partes: si se lleva algo hasta el borde, el banco se desliza solo
+        a.ult = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY }; a.pan = 0;
+        if (document.body.classList.contains('movil') && (a.que === 'cil' || a.que === 'frasco' || a.que === 'tapon')) {
+            const r = document.getElementById('banco').getBoundingClientRect();
+            a.pan = e.clientX > r.right - 36 ? 1 : e.clientX < r.left + 36 ? -1 : 0;
         }
         const q = puntoBanco(e), c = E.cil, F = E.frasco, T = E.tapon;
         if (Math.hypot(q.x - a.x0, q.y - a.y0) > 5) a.movido = true;
@@ -756,20 +777,23 @@ function prepararPuntero() {
         else if (a.que === 'tapon') { T.est = 'aire'; T.x = clamp(q.x - a.dx, 34, W - 34); T.y = clamp(q.y - a.dy, 60, APOYO); }
         else if (a.que === 'frasco') {
             const x = clamp(q.x - a.dx, 60, W - 60), y = clamp(q.y - a.dy, 300, APOYO);
-            if (Math.hypot(x - POSE_F.x, y - POSE_F.y) < (F.est === 'vierte' ? 110 : 84)) { F.est = 'vierte'; F.x = POSE_F.x; F.y = POSE_F.y; F.aprieta = a.era !== 'vierte' || Math.hypot(q.x - a.x0, q.y - a.y0) < 18; }   // si se tira de él para llevárselo, deja de echar
+            if (Math.hypot(x - POSE_F.x, y - POSE_F.y) < (F.est === 'vierte' ? 110 : 84)) { F.est = 'vierte'; F.x = POSE_F.x; F.y = POSE_F.y; F.aprieta = a.era !== 'vierte' || Math.hypot(q.x - a.x0, q.y - a.y0) < 40; }   // si se tira de él para llevárselo, deja de echar
             else { F.est = 'aire'; F.x = x; F.y = y; F.aprieta = false; }
         } else if (a.que === 'mando') {
             const v = valorMando(a.cual, q);
             if (a.cual === 'calor') { ponerPotencia(Math.round(v * 3)); E.mandoCalor = v; } else E.mandoAgita = Math.min(v, .9);
         }
-    });
+    };
+    moverArrastre = mover;
+    cont.addEventListener('pointermove', mover);
     const fin = e => {
         const a = arrastre;
         if (!a || e.pointerId !== a.id) return;
         arrastre = null;
         cont.classList.remove('cogiendo');
         const F = E.frasco, T = E.tapon;
-        if (a.que === 'banco') { E.panX = E.panX > 103 ? 206 : 0; ajustar(); actualizarMandos(); }
+        if (a.que === 'banco' || (E.panX > 0 && E.panX < 206)) { E.panX = E.panX > 103 ? 206 : 0; ajustar(); actualizarMandos(); }
+        if (a.que === 'banco') { /* solo deslizar */ }
         else if (a.que === 'gafas') ponerGafas();
         else if (a.que === 'cil') soltarCilindro();
         else if (a.que === 'tapon') {
@@ -844,6 +868,18 @@ function prepararPuntero() {
 }
 
 // ── Botones y cabecera ─────────────────────────────────────
+// Lo que se perdería al empezar de nuevo: datos apuntados o trabajo hecho en el banco
+function hayTrabajo() {
+    return Object.keys(CU.txt).some(k => String(CU.txt[k] || '').trim()) || Object.keys(CU.ok).some(k => CU.ok[k]) || E.cal.agua > 1 || E.cil.segBano > 20 || !!E.mezcla;
+}
+// Borrar pide un segundo toque: un dedo que resbala no debe llevarse media práctica
+let porConfirmar = null;
+function conConfirmacion(clave, texto, accion) {
+    if (!hayTrabajo() || (porConfirmar && porConfirmar.clave === clave && ahora - porConfirmar.t < 6000)) { porConfirmar = null; accion(); return true; }
+    porConfirmar = { clave, t: ahora };
+    aviso(texto);
+    return false;
+}
 function actualizarMandos() {
     document.querySelectorAll('button[data-parte]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.parte === 'der') === (E.panX > 103)));
 }
@@ -875,11 +911,17 @@ function actualizarInterfaz() {
 function prepararControles() {
     const sel = document.getElementById('select-cilindro');
     rellenarCilindros();
-    sel.addEventListener('change', () => elegirCilindro(sel.value));
+    sel.addEventListener('change', () => {
+        const id = sel.value;
+        if (!conConfirmacion('cil' + id, i18n.t('Cambiar de cilindro borra el cuaderno y vacía el banco. Si es lo que quieres, elígelo otra vez.'), () => elegirCilindro(id))) sel.value = String(E.cilindro.id);
+    });
     sel.disabled = E.fijo;
     document.body.classList.toggle('fijo', E.fijo);
     const cambiarNivel = n => {
         if (E.nivel === n) return;
+        conConfirmacion('nivel' + n, i18n.t('Cambiar de modo borra el cuaderno y vacía el banco. Si es lo que quieres, tócalo otra vez.'), () => hacerNivel(n));
+    };
+    const hacerNivel = n => {
         setNivel(n);
         const lista = listaCilindros();
         E.cilindro = guiada() ? lista[0] : lista[Math.floor(Math.random() * lista.length)];
@@ -890,7 +932,8 @@ function prepararControles() {
     const cambiarCurso = c => { if (E.curso === c) return; setCurso(c); E.curva = []; actualizarInterfaz(); };
     document.getElementById('curso-eso').addEventListener('click', () => cambiarCurso('eso'));
     document.getElementById('curso-bach').addEventListener('click', () => cambiarCurso('bach'));
-    document.getElementById('btn-reiniciar').addEventListener('click', reiniciar);
+    document.getElementById('btn-reiniciar').addEventListener('click', () => conConfirmacion('reinicio', i18n.t('Empezar de nuevo borra el cuaderno y vacía el banco. Si es lo que quieres, toca ↺ otra vez.'), reiniciar));
+    window.addEventListener('beforeunload', e => { if (hayTrabajo() && !CU.terminado) { e.preventDefault(); e.returnValue = ''; } });
     document.querySelectorAll('button[data-parte]').forEach(b => b.addEventListener('click', () => { E.panX = b.dataset.parte === 'der' ? 206 : 0; ajustar(); actualizarMandos(); }));
 
     // menú de ajustes
