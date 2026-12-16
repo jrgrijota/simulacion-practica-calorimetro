@@ -331,7 +331,8 @@ function renderCilindro() {
     const dib = (p, recorte) => {
         const g = K.g(p, recorte ? { 'clip-path': `url(#${recorte})` } : {});
         const r = K.g(g, piv ? { transform: `rotate(${(-ang).toFixed(2)} ${c.x} ${yMano})` } : {});
-        K.cilindro(r, c.x, c.y, C.mat, C.h, C.id);
+        // en Libre todos los cilindros están niquelados: por fuera son iguales y el color no delata el metal
+        K.cilindro(r, c.x, c.y, C.guiada ? C.mat : 'acero', C.h, C.id);
         if (c.gotas > 0.03) {
             const yb = c.y + c.L, n = c.gotas > .8 ? 4 : c.gotas > .45 ? 3 : c.gotas > .2 ? 2 : 1, s = Math.min(1, .55 + c.gotas * .5);
             [[-14, 5, 3.2], [9, 4, 2.6], [26.5, -40, 2.4], [-26.5, -62, 2]].slice(0, n).forEach(q => K.gota(r, c.x + q[0], yb + q[1], q[2] * s));

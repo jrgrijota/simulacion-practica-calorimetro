@@ -17,7 +17,8 @@ está en español.
   significativas y el resultado pasa al cuaderno. Cilindros A (aluminio), B (acero) y C (latón). Al final marca con
   qué metales de la tabla es compatible su resultado y responde a una pregunta de cierre.
 - **Libre (con guion en papel):** 30 cilindros numerados (6 metales con 5 masas cada uno). La práctica no comprueba
-  nada; la clave se puede sacar de `js/cilindros.js`.
+  nada y los cilindros se ven todos iguales (niquelados), para que el color no delate el metal; la clave se puede
+  sacar de `js/cilindros.js`.
 - **ESO / Bachillerato:** en la ESO la sonda dibuja sola la curva de temperatura; en Bachillerato los puntos se
   apuntan con HOLD y, al ampliar la gráfica, se extrapola con una regla hasta el instante de la mezcla.
 
