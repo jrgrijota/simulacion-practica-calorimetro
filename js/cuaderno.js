@@ -3,29 +3,32 @@
 //  Guion de la práctica y cuaderno de laboratorio (nivel guiado)
 //  El alumno escribe cada valor con su unidad y la práctica lo
 //  comprueba como lo haría un técnico de laboratorio: condiciones
-//  de la medida, valor, cifras y unidad. Al final el técnico dice
+//  de la medida, valor, cifras y unidad. Los cálculos se hacen en
+//  una ventana: se ve la fórmula y hay que llevar cada dato a su
+//  sitio. Al final el técnico dice
 //  qué ha pasado en el traslado (gotas, segundos en el aire…) y
 //  cuánto pesa cada cosa en el resultado.
 // ============================================================
 
 const PASOS = [
-    ['Pesar el cilindro de metal, seco', 'Llévalo colgado de su hilo al plato de la balanza y anota la masa con su unidad.'],
-    ['Colgarlo dentro del agua hirviendo, 5 minutos', 'Todo el cilindro tiene que llegar a la temperatura del agua. Llévalo al vaso y suéltalo dentro.'],
-    ['Pesar unos 150 g de agua en el calorímetro y leer su temperatura', 'Frasco al plato, TARA, echa el agua por la boca (mantén pulsado el frasco) y vuelve a pesarlo: la balanza marca lo que falta.'],
-    ['Leer la temperatura del agua hirviendo', 'No des por hecho 100 °C: depende de la presión de la sala. Arrastra el ojo hasta el final de la columna roja.'],
-    ['Pasar el cilindro al calorímetro, rápido y sin gotas', 'Quita el tapón, saca el cilindro, sacúdelo con un vaivén y bájalo despacio hasta el fondo.'],
-    ['Tapar, agitar y leer la temperatura más alta', 'Cuando deja de subir, el metal y el agua están en equilibrio.'],
-    ['Calcular el calor ganado y el calor específico', 'Calor que cede el metal = calor que ganan el agua y el calorímetro.'],
-    ['Identificar el metal con la tabla de la pared', 'Compara tu valor con los de la tabla y di cuánto te fías.'],
+    'Pesar el cilindro de metal, seco',
+    'Calentar el cilindro en agua hirviendo, 5 minutos',
+    'Echar unos 150 g de agua en el calorímetro y pesarla',
+    'Medir la temperatura del agua fría',
+    'Leer la temperatura del agua hirviendo',
+    'Pasar el cilindro al calorímetro, rápido y sin gotas',
+    'Tapar, agitar y leer la temperatura más alta',
+    'Calcular el calor ganado y el calor específico',
+    'Identificar el metal',
 ];
 const N_PASOS = PASOS.length;
 
 const MEDIDAS = [
     { id: 'mm', rot: 'Masa del metal', html: 'Masa del metal', tipo: 'g', paso: 1 },
     { id: 'ma', rot: 'Masa de agua', html: 'Masa de agua', tipo: 'g', paso: 3 },
-    { id: 't1', rot: 'Temperatura del agua fría, T1', html: 'Agua fría, <i>T</i><sub>1</sub>', tipo: 't', paso: 3 },
-    { id: 't2', rot: 'Temperatura del metal caliente, T2', html: 'Metal caliente, <i>T</i><sub>2</sub>', tipo: 't', paso: 4 },
-    { id: 'te', rot: 'Temperatura de equilibrio, Te', html: 'Equilibrio, <i>T</i><sub>e</sub>', tipo: 't', paso: 6 },
+    { id: 't1', rot: 'Temperatura del agua fría, T1', html: 'Agua fría, <i>T</i><sub>1</sub>', tipo: 't', paso: 4 },
+    { id: 't2', rot: 'Temperatura del metal caliente, T2', html: 'Metal caliente, <i>T</i><sub>2</sub>', tipo: 't', paso: 5 },
+    { id: 'te', rot: 'Temperatura de equilibrio, Te', html: 'Equilibrio, <i>T</i><sub>e</sub>', tipo: 't', paso: 7 },
 ];
 
 const PREGUNTA = [
@@ -42,32 +45,80 @@ const PREGUNTA = [
 let CU = {};
 function cuadernoNuevo() {
     CU = { txt: {}, uni: {}, val: {}, ok: {}, tec: null, comp: {}, compOk: false, aspecto: '', aspOk: false, resp: null, terminado: false,
-        guionAbierto: false, regla: null, reglaOk: false, teExt: null, tecGraf: null };
-    cerrarGrafica();
+        guionAbierto: false, regla: null, reglaOk: false, teExt: null, tecGraf: null, calc: null };
+    cerrarGrafica(); cerrarCalculo();
 }
 
 function pasoActual() {
     if (E.nivel !== 'guiada') return 0;
     if (!CU.ok.mm) return 1;
-    if (!(E.cil.est === 'bano' || E.reg.tSalida != null || E.mezcla)) return 2;
-    if (!(CU.ok.ma && CU.ok.t1)) return 3;
-    if (!CU.ok.t2) return 4;
-    if (!E.mezcla) return 5;
-    if (!CU.ok.te) return 6;
-    if (!(CU.ok.q && CU.ok.c)) return 7;
-    if (!CU.terminado) return 8;
-    return 9;
+    if (!E.reg.paso2) { if ((E.cil.est === 'bano' && E.pot > 0) || E.mezcla) E.reg.paso2 = true; else return 2; }
+    if (!CU.ok.ma) return 3;
+    if (!CU.ok.t1) return 4;
+    if (!CU.ok.t2) return 5;
+    if (!E.mezcla) return 6;
+    if (!CU.ok.te) return 7;
+    if (!(CU.ok.q && CU.ok.c)) return 8;
+    if (!CU.terminado) return 9;
+    return 10;
+}
+// Lo que toca hacer ahora mismo dentro del paso: cambia según cómo está el banco
+function subPaso() {
+    const p = pasoActual(), c = E.cil, F = E.frasco, B = E.bal, D = E.dig, T = E.tapon, t = s => i18n.t(s);
+    if (E.reg.mojado) return t('El cilindro se ha pesado mojado y esa masa no vale. Empieza de nuevo con ↺.');
+    if (p === 1) {
+        if (!B.on) return t('Enciende la balanza: pulsa su tecla ON.');
+        if (c.est === 'balanza') return t('Apunta en el cuaderno la masa que marca la balanza, con su unidad.');
+        if (Math.abs(B.pantalla) > 0.05) return t('La balanza no marca cero con el plato vacío: pulsa TARA para ponerla a cero.');
+        return t('Coge el cilindro por el hilo y llévalo al plato de la balanza.');
+    }
+    if (p === 2) {
+        if (E.pot === 0) return t('Enciende la placa: gira el mando del calor hasta el máximo.');
+        return t('Lleva el cilindro al vaso de la placa y suéltalo: queda colgado dentro del agua. Tiene que pasar 5 minutos en agua hirviendo.');
+    }
+    if (p === 3) {
+        if (!B.on) return t('Enciende la balanza: pulsa su tecla ON.');
+        if (E.cal.agua < aguaMinima()) {
+            if (E.cal.agua < 1 && F.est !== 'plato' && F.est !== 'vierte') return t('Mientras se calienta el metal, prepara el agua fría. El agua se pesa con el frasco: lo que pierda el frasco es lo que has echado. Lleva el frasco lavador al plato de la balanza.');
+            if (E.cal.agua < 1 && F.est === 'plato' && Math.abs(B.pantalla) > 0.05) return t('Pulsa TARA: la balanza marca 0,0 g con el frasco lleno encima. Así, después marcará solo lo que le falte al frasco.');
+            if (T.est === 'puesto') return t('Quita el tapón de corcho del calorímetro: tócalo.');
+            if (F.est !== 'vierte') return t('Lleva el frasco detrás del calorímetro, con la punta sobre la boca.');
+            return t('Mantén pulsado el frasco unos 5 segundos: sale agua mientras lo aprietas. Hacen falta unos 150 g.');
+        }
+        if (F.est !== 'plato') return t('Ya hay agua suficiente. Vuelve a poner el frasco en el plato de la balanza.');
+        return t('La balanza marca, con signo menos, lo que le falta al frasco: es el agua que hay en el calorímetro. Apúntala sin el signo.');
+    }
+    if (p === 4) {
+        if (!D.on) return t('Enciende el termómetro digital: pulsa su tecla ON. Su sonda está dentro del agua del calorímetro.');
+        return t('Cuando aparezca FIJO, apunta la temperatura: es la del agua y la del vaso antes de meter el metal.');
+    }
+    if (p === 5) {
+        if (c.est !== 'bano') return t('El cilindro tiene que estar colgado dentro del agua hirviendo.');
+        if (!hierve() || c.segBano < MIN_BANO) return t('Espera a que el cilindro lleve 5 minutos en agua hirviendo: así todo el metal llega a la temperatura del agua.');
+        return t('El metal lleva minutos dentro del agua hirviendo: los dos están a la misma temperatura. Por eso la temperatura del metal caliente es la que marca el termómetro del baño. No des por hecho 100 °C: arrastra el ojo hasta el final de la columna roja y léela.');
+    }
+    if (p === 6) {
+        if (T.est === 'puesto' && c.est === 'bano') return t('Quita el tapón del calorímetro para que pueda entrar el cilindro.');
+        return t('Saca el cilindro del baño, sacúdelo con un vaivén para que suelte las gotas y bájalo despacio por la boca del calorímetro hasta el fondo. No tardes: en el aire se enfría.');
+    }
+    if (p === 7) {
+        if (T.est !== 'puesto') return t('Pon el tapón enseguida: por la boca abierta se escapa calor.');
+        if (!mezclado()) return t('Sube y baja el pomo del agitador para mezclar el agua.');
+        return t(E.curso === 'bach' ? 'Pulsa HOLD cada 15 s para apuntar puntos en la curva. Cuando la temperatura deja de subir, el metal y el agua están en equilibrio: apúntala.' : 'Cuando la temperatura deja de subir, el metal y el agua están en equilibrio: apunta la más alta que marque.');
+    }
+    if (p === 8) return t(CU.ok.q ? 'Calor que cede el metal = calor que ganan el agua y el calorímetro. Abre el cálculo del calor específico en el cuaderno.' : 'Calor que cede el metal = calor que ganan el agua y el calorímetro. Abre el cálculo del calor ganado en el cuaderno.');
+    if (p === 9) return t('Compara tu valor con la tabla de la pared y el cilindro con el muestrario de metales.');
+    return '';
 }
 
 // ── Guion ──────────────────────────────────────────────────
 function renderGuion() {
     if (E.nivel !== 'guiada') return;
     const a = pasoActual() - 1, completo = a >= N_PASOS;
-    const sub = i => i === 5 && E.curso === 'bach' ? 'Pulsa HOLD cada 15 s para apuntar puntos en la curva. Cuando deja de subir, el metal y el agua están en equilibrio.' : PASOS[i][1];
-    const li = i => `<li class="ahora" aria-current="step"><i>${i + 1}</i><div><b>${i18n.t(PASOS[i][0])}</b><span>${i18n.t(sub(i))}</span></div></li>`;
+    const li = i => `<li class="ahora" aria-current="step"><i>${i + 1}</i><div><b>${i18n.t(PASOS[i])}</b><span>${esc(subPaso())}</span></div></li>`;
     document.getElementById('lista-pasos').innerHTML = PASOS.map((p, i) => i < a
-        ? `<li class="hecho"><i aria-hidden="true">✓</i><span class="sr-only">${i18n.t('Hecho:')} </span>${i18n.t(p[0])}</li>`
-        : i === a ? li(i) : `<li><i>${i + 1}</i>${i18n.t(p[0])}</li>`).join('');
+        ? `<li class="hecho"><i aria-hidden="true">✓</i><span class="sr-only">${i18n.t('Hecho:')} </span>${i18n.t(p)}</li>`
+        : i === a ? li(i) : `<li><i>${i + 1}</i>${i18n.t(p)}</li>`).join('');
     const nota = document.getElementById('guion-paso');
     nota.textContent = completo ? '✓ ' + i18n.t('{n} de {n}', { n: N_PASOS }) : i18n.t('Paso {a} de {n}', { a: a + 1, n: N_PASOS });
     nota.classList.toggle('completo', completo);
@@ -86,9 +137,6 @@ function leerNumero(texto) {
     return { x: parseFloat(num), dec: num.includes('.') ? num.split('.')[1].length : 0 };
 }
 function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()º°]/g, '').replace(/−/g, '-').replace('julios', 'j').replace('julio', 'j').replace('grados', ''); }
-const U_C_KG = ['j/kgk', 'j/kgc', 'j/kg/k', 'j/kg/c', 'jkg-1k-1', 'jkg-1c-1'];
-const U_C_G = ['j/gk', 'j/gc', 'j/g/k', 'j/g/c', 'jg-1k-1', 'jg-1c-1'];
-const U_C_KJ = ['kj/kgk', 'kj/kgc', 'kj/kg/k', 'kj/kg/c'];
 
 function aguaMinima() { return 120; }
 let pintando = false;
@@ -101,6 +149,7 @@ function comprobar(id) {
     const hecho = () => { renderGuion(); renderCuaderno(true); if (CU.tec) anunciar((CU.tec.tipo === 'bien' ? '' : T('Revisa:') + ' ') + CU.tec.msg); };
     const e = leerNumero(texto), u = unidad(CU.uni[id]);
     const c = E.cil, D = E.dig, B = E.bal, F = E.frasco, C = E.cilindro;
+    if (E.reg.mojado) { revisa(T('El cilindro se ha pesado mojado: las gotas también pesan y esa masa no vale. Hay que empezar de nuevo (↺).')); return hecho(); }
 
     if (!e) { revisa(T('En la primera casilla escribe solo el número, por ejemplo {ej}. La unidad va en la casilla de al lado.', { ej: n1(21.5) })); return hecho(); }
     if (!u) { revisa(T('Falta la unidad: un número sin unidad no dice qué has medido. Escríbela en la casilla de al lado.')); return hecho(); }
@@ -119,7 +168,7 @@ function comprobar(id) {
     if (id === 'mm') {
         if (c.est !== 'balanza') revisa(T('Pon el cilindro en el plato de la balanza: llévalo colgado de su hilo y suéltalo encima.'));
         else if (!B.estable) revisa(T('Espera a que la lectura de la balanza se pare.'));
-        else if (Math.abs(B.pantalla - C.masa) > 0.06) revisa(T('La balanza no estaba a cero antes de poner el cilindro. Quítalo, pulsa TARA y vuelve a pesarlo.'));
+        else if (Math.abs(B.pantalla - C.masa) > 0.06) revisa(T('La balanza no marcaba cero antes de poner el cilindro, así que marca de más. Quita el cilindro, pulsa TARA y vuelve a pesarlo.'));
         else if (e.dec > 1) revisa(T('Sobran cifras: esta balanza solo da décimas de gramo.'));
         else if (Math.abs(x - B.pantalla) > 0.051) revisa(T('Revisa: copia el número de la pantalla de la balanza, con su decimal.'));
         else if (e.dec === 0) revisa(T('Faltan cifras: escribe {v}. El cero también es una cifra que da la balanza.', { v: n1(B.pantalla) }));
@@ -144,15 +193,15 @@ function comprobar(id) {
         else if (e.dec > 1) revisa(T('Sobran cifras: este termómetro solo da décimas de grado.'));
         else if (Math.abs(x - D.pantalla) > 0.051) revisa(T('Revisa: copia el número de la pantalla del termómetro digital, con su decimal.'));
         else if (e.dec === 0) revisa(T('Faltan cifras: escribe {v}. El cero también es una cifra que da el termómetro.', { v: n1(D.pantalla) }));
-        else bien(T(E.tapon.est === 'puesto' ? 'Bien. Es la temperatura del agua y del vaso antes de meter el metal.' : 'Bien. Pon el tapón mientras esperas: con la boca abierta el agua se va templando con el aire de la sala.'));
+        else bien(T('Bien. Es la temperatura del agua y del vaso antes de meter el metal. El agua del frasco estaba a la temperatura de la sala, así que no cambia mientras esperas.'));
     } else if (id === 't2') {
         const real = E.tVidrio, ap = lecturaAparente();
         if (c.est !== 'bano') revisa(T('El cilindro no está en el baño: cuélgalo dentro del agua hirviendo.'));
-        else if (!hierve()) revisa(T('El agua no hierve: sube el calor de la placa y espera.'));
+        else if (!hierve()) revisa(T(E.pot ? 'El agua aún no hierve: espera.' : 'La placa está apagada: gira el mando del calor y espera a que el agua hierva.'));
         else if (c.segBano < MIN_BANO) revisa(T('El cilindro lleva solo {t} en agua hirviendo: por dentro aún no está a la temperatura del agua. Espera a los 5 minutos.', { t: minSeg(c.segBano) }));
         else if (!banoQuieto()) revisa(T('Espera a que la columna del termómetro se pare.'));
         else if (e.dec > 1 || Math.abs(x * 2 - Math.round(x * 2)) > 1e-6) revisa(T('Sobran cifras: con rayas de 1 °C se aprecia, como mucho, medio grado.'));
-        else if (Math.abs(x - real) <= 0.52) bien(T('Bien: {v} °C. Aquí el agua hierve antes de 100 °C porque la presión de la sala es de {p} kPa. El cilindro está a la misma temperatura.', { v: n1(x), p: n1(SALA.patm) }));
+        else if (Math.abs(x - real) <= 0.52) bien(T('Bien: {v} °C. Aquí el agua hierve antes de 100 °C porque la presión de la sala es de {p} kPa. El cilindro lleva más de 5 minutos dentro: está a esa misma temperatura.', { v: n1(x), p: n1(SALA.patm) }));
         else if (Math.abs(x - 100) < 0.01) revisa(T('No lo supongas: léelo. El agua solo hierve a 100 °C si la presión es de 101,3 kPa, y la de esta sala es menor.'));
         else if (!ojoBien() && Math.abs(x - ap) <= 0.76) revisa(T(E.ojo > E.tVidrio
             ? 'Revisa: tu ojo está por encima del final de la columna y por eso lees de menos. Ponlo a su altura y vuelve a leer.'
@@ -169,26 +218,6 @@ function comprobar(id) {
         else if (e.dec === 0) revisa(T('Faltan cifras: escribe {v}. El cero también es una cifra que da el termómetro.', { v: n1(D.pantalla) }));
         else if (D.pantalla < E.teMax - 0.15) bien(T('Vale, aunque has esperado de más: la temperatura llegó a {m} °C y ya está bajando, porque algo de calor se escapa.', { m: n1(E.teMax) }));
         else bien(T(E.tapon.est === 'puesto' ? 'Bien: temperatura de equilibrio. El metal y el agua están ya a la misma temperatura.' : 'Vale, pero la boca está abierta y por ahí se escapa calor: la temperatura de equilibrio te sale algo baja.'));
-    } else if (id === 'q') {
-        const ma = CU.val.ma, dT = CU.val.te - CU.val.t1, esp = (ma + EQUIVALENTE) / 1000 * C_AGUA * dT, cerca = (a, b) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.01);
-        let v = x;
-        if (u === 'kj') v = x * 1000; else if (u !== 'j') { revisa(T('Revisa la unidad: el calor es energía y se mide en julios (J).')); return hecho(); }
-        if (cerca(v, esp)) bien(T('Bien calculado: es el calor que han ganado el agua y el vaso al subir {d} °C.', { d: n1(dT) }));
-        else if (cerca(v, ma / 1000 * C_AGUA * dT)) revisa(T('Te falta el calorímetro: el vaso, el agitador y la sonda también se calientan. Suma su equivalente en agua, {e} g, a la masa de agua.', { e: EQUIVALENTE }));
-        else if (cerca(v, esp * 1000) || cerca(v, ma * C_AGUA * dT)) revisa(T('Pasa las masas a kilogramos: el calor específico del agua está en J/(kg·K).'));
-        else if (cerca(v, (ma + EQUIVALENTE) / 1000 * C_AGUA * CU.val.te)) revisa(T('Cuenta lo que ha subido la temperatura del agua, Te − T1, no la temperatura final.'));
-        else revisa(T('Revisa el cálculo: Q = (masa de agua + {e} g del calorímetro), en kg, por 4180 y por lo que ha subido la temperatura, Te − T1.', { e: EQUIVALENTE }));
-        if (CU.ok[id]) CU.val.qSI = v;
-    } else if (id === 'c') {
-        const mm = CU.val.mm / 1000, dT = CU.val.t2 - CU.val.te, esp = CU.val.qSI / (mm * dT), cerca = (a, b) => Math.abs(a - b) <= Math.abs(b) * 0.01;
-        let v = x;
-        if (U_C_G.includes(u) || U_C_KJ.includes(u)) v = x * 1000;
-        else if (!U_C_KG.includes(u)) { revisa(T('Revisa la unidad: julios por kilogramo y por grado, J/(kg·K), como en la tabla de la pared. También vale J/(g·°C).')); return hecho(); }
-        if (cerca(v, esp)) { CU.val.cSI = v; CU.ok[id] = true; CU.tec = { tipo: 'bien', msg: valoracion() }; }
-        else if (cerca(x, esp) || cerca(x * 1000, esp)) revisa(T('El número y la unidad no casan: {a} J/(kg·K) son {b} J/(g·°C).', { a: i18n.num(esp, 0), b: i18n.num(esp / 1000, 3) }));
-        else if (cerca(v, CU.val.qSI / (mm * (CU.val.t2 - CU.val.t1)))) revisa(T('El metal no se ha enfriado hasta T1, sino hasta la temperatura de equilibrio: divide entre T2 − Te.'));
-        else if (cerca(v, CU.val.qSI / (CU.val.mm * dT)) || cerca(v * 1000, CU.val.qSI / (CU.val.mm * dT))) revisa(T('Pasa la masa del metal a kilogramos.'));
-        else revisa(T('Revisa el cálculo: c = Q / (masa del metal, en kg, por lo que se ha enfriado, T2 − Te).'));
     }
     if (CU.ok[id]) { CU.txt[id] = texto; CU.val[id] = x; }
     hecho();
@@ -230,9 +259,9 @@ function comprobarCompatibles() {
     if (!igual) CU.tec = { tipo: 'revisa', msg: T('Revisa: marca todos los metales de la tabla cuyo valor cae entre {lo} y {hi} J/(kg·K), y solo esos. Si no cae ninguno, no marques ninguno.', { lo, hi }) };
     else {
         CU.compOk = true;
-        if (!esp.length) CU.tec = { tipo: 'revisa', msg: T('Así es: tu valor no encaja con ningún metal de la tabla. Algo ha fallado en la medida.') + ' ' + (causas()[0] ? causas()[0].txt : '') + ' ' + T('Mira el cilindro y di, por su aspecto, cuál puede ser.') };
-        else if (esp.length === 1) CU.tec = { tipo: 'bien', msg: T('Solo un metal cae dentro de tu intervalo. Comprueba que su aspecto coincide con el del cilindro.') };
-        else CU.tec = { tipo: 'bien', msg: T('Con esta medida no se pueden distinguir: sus calores específicos se parecen más que tu duda. Hace falta otra propiedad. Mira el color del cilindro.') };
+        if (!esp.length) CU.tec = { tipo: 'revisa', msg: T('Así es: tu valor no encaja con ningún metal de la tabla. Algo ha fallado en la medida.') + ' ' + (causas()[0] ? causas()[0].txt : '') + ' ' + T('Compara el cilindro con el muestrario y di cuál puede ser.') };
+        else if (esp.length === 1) CU.tec = { tipo: 'bien', msg: T('Solo un metal cae dentro de tu intervalo. Comprueba en el muestrario que su aspecto coincide con el del cilindro.') };
+        else CU.tec = { tipo: 'bien', msg: T('Con esta medida no se pueden distinguir: sus calores específicos se parecen más que tu duda. Hace falta otra propiedad: compara el color del cilindro con el muestrario.') };
     }
     anunciar(CU.tec.msg); renderCuaderno(true);
 }
@@ -240,7 +269,7 @@ function elegirAspecto(mat) {
     const T = (s, v) => i18n.t(s, v), real = E.cilindro.mat, m = metalReal(), c = CU.val.cSI;
     CU.aspecto = mat;
     if (!mat) return;
-    if (mat !== real) CU.tec = { tipo: 'revisa', msg: compatibles().includes(mat) ? T('Su valor encaja con el tuyo, pero mira el cilindro: el {m} es {a}.', { m: T(METALES[mat].nombre).toLowerCase(), a: T(METALES[mat].aspecto) }) : T('Ese metal no encaja ni con tu valor ni con el aspecto del cilindro.') };
+    if (mat !== real) CU.tec = { tipo: 'revisa', msg: compatibles().includes(mat) ? T('Su valor encaja con el tuyo, pero compara los dos cilindros: el {m} es {a}.', { m: T(METALES[mat].nombre).toLowerCase(), a: T(METALES[mat].aspecto) }) : T('Compara despacio: ese metal no encaja ni con tu valor ni con el aspecto del cilindro.') };
     else {
         CU.aspOk = true;
         const dif = (c - m.c) / m.c * 100;
@@ -249,7 +278,7 @@ function elegirAspecto(mat) {
     anunciar(CU.tec.msg); renderGuion(); renderCuaderno(true);
 }
 function elegirRespuesta(k) {
-    if (pasoActual() !== 8 || !CU.aspOk) return;
+    if (pasoActual() !== 9 || !CU.aspOk) return;
     CU.resp = k;
     if (PREGUNTA[k].ok) { CU.terminado = true; CU.tec = null; }
     anunciar(i18n.t(PREGUNTA[k].exp));
@@ -414,11 +443,11 @@ function abierto(id, paso) {
     if (CU.ok[id]) return false;
     if (id === 'mm') return paso === 1;
     if (id === 'ma') return paso === 3;
-    if (id === 't1') return paso === 3 && !!CU.ok.ma;
-    if (id === 't2') return paso === 4;
-    if (id === 'te') return paso === 6;
-    if (id === 'q') return paso === 7;
-    if (id === 'c') return paso === 7 && !!CU.ok.q;
+    if (id === 't1') return paso === 4;
+    if (id === 't2') return paso === 5;
+    if (id === 'te') return paso === 7;
+    if (id === 'q') return paso === 8;
+    if (id === 'c') return paso === 8 && !!CU.ok.q;
     return false;
 }
 function renderCuaderno(mantenerFoco) {
@@ -440,26 +469,26 @@ function pintarCuaderno(mantenerFoco) {
     };
     let html = `<table class="t3 cal"><thead><tr><th scope="col">${T('Medida')}</th><th scope="col">${T('Valor y unidad')}</th></tr></thead><tbody>` +
         MEDIDAS.map(m => `<tr${abierto(m.id, paso) ? ' class="act"' : ''}><th scope="row">${T(m.html)}</th><td>${cajas(m.id, m.rot, T('unidad'))}</td></tr>`).join('') + '</tbody></table>';
-    if (bach && paso <= 6) html += `<p class="nota-tabla">${T('Balanza: ± 0,1 g. Termómetro digital: ± 0,1 °C. Termómetro de vidrio: ± 0,5 °C (media división).')}</p>`;
-    if (paso >= 7) {
-        const f = (v, d) => i18n.num(v, d);
-        const q1 = `(${f(CU.val.ma / 1000, 4)} + ${f(EQUIVALENTE / 1000, 3)}) · ${C_AGUA} · ${n1(CU.val.te - CU.val.t1)}`;
-        const c1 = CU.ok.q ? `${f(CU.val.qSI, 0)} / (${f(CU.val.mm / 1000, 4)} · ${n1(CU.val.t2 - CU.val.te)})` : T('Q / (masa del metal · (T2 − Te))');
-        html += `<table class="t3 cal calc"><tbody>` +
-            `<tr${abierto('q', paso) ? ' class="act"' : ''}><th scope="row">${T('Calor ganado')}, <i>Q</i><small>${q1}</small></th><td>${cajas('q', 'Calor ganado por el agua y el calorímetro', T('unidad'))}</td></tr>` +
-            `<tr${abierto('c', paso) ? ' class="act"' : ''}><th scope="row">${T('Calor específico')}, <i>c</i><small>${c1}</small></th><td>${cajas('c', 'Calor específico del metal', T('unidad'))}</td></tr></tbody></table>`;
+    if (bach && paso <= 7) html += `<p class="nota-tabla">${T('Balanza: ± 0,1 g. Termómetro digital: ± 0,1 °C. Termómetro de vidrio: ± 0,5 °C (media división).')}</p>`;
+    if (paso >= 8) {
+        const fila = (id, rot) => {
+            const ab = abierto(id, paso);
+            const celda = CU.ok[id] ? `<input class="caja hecha" type="text" readonly aria-label="${esc(T(rot))}: ${T('valor')}" value="${esc(CU.txt[id])}"><input class="caja uni hecha" type="text" readonly aria-label="${esc(T(rot))}: ${T('unidad')}" value="${esc(CU.uni[id])}">`
+                : `<button type="button" class="bot${ab ? ' bot-lleno' : ''}" data-calc="${id}" ${ab ? '' : 'disabled'}>${T('Ver el cálculo')}</button>`;
+            return `<tr${ab ? ' class="act"' : ''}><th scope="row">${T(rot)}, <i>${id === 'q' ? 'Q' : 'c'}</i></th><td>${celda}</td></tr>`;
+        };
+        html += `<table class="t3 cal calc"><tbody>${fila('q', 'Calor ganado')}${fila('c', 'Calor específico')}</tbody></table>`;
     }
     const tecHtml = () => CU.tec ? `<p class="tecnico${CU.tec.tipo === 'revisa' ? ' revisa' : ''}" id="tecnico">${CU.tec.tipo === 'revisa' ? '<span class="sr-only">' + T('Revisa:') + ' </span>' : ''}${esc(CU.tec.msg)}</p>`
         : paso === 1 ? `<p class="tecnico pista" id="tecnico">${T('Escribe el número en la primera casilla y la unidad en la segunda, y pulsa Intro. El técnico te dice si vale.')}</p>` : '';
-    if (paso < 8) html += tecHtml();
-    if (paso >= 8) {
+    if (paso < 9) html += tecHtml();
+    if (paso >= 9) {
         const c = CU.val.cSI, d = dudaRelativa(), lo = i18n.num(c * (1 - d), 0), hi = i18n.num(c * (1 + d), 0);
         html += `<div class="bloque"><h3>${T('¿Con qué metales es compatible tu valor?')}</h3><p class="expl">${T('Tu subida de {d} °C tiene una duda de ± 0,2 °C: fíate hasta un ± {p} %, entre <b>{lo}</b> y <b>{hi}</b> J/(kg·K).', { d: n1(CU.val.te - CU.val.t1), p: i18n.num(d * 100, 0), lo, hi })}</p>` +
             `<div class="fichas" role="group" aria-label="${T('Metales compatibles con tu valor')}">` + ORDEN_TABLA.map(k =>
                 `<button type="button" class="ficha" data-comp="${k}" aria-pressed="${!!CU.comp[k]}" ${CU.compOk ? 'disabled' : ''}>${T(METALES[k].nombre)}</button>`).join('') +
             (CU.compOk ? '' : `<button type="button" class="bot bot-lleno" id="btn-comp">${T('Comprobar')}</button>`) + '</div>';
-        if (CU.compOk) html += `<div class="fila material"><label class="mag" for="sel-aspecto"><b>${T('Por su aspecto, el metal es')}</b></label><select id="sel-aspecto" class="caja${CU.aspOk ? ' hecha' : ' activa'}" ${CU.aspOk ? 'disabled' : ''}><option value="">${T('Elige…')}</option>` +
-            ORDEN_TABLA.map(k => `<option value="${k}"${CU.aspecto === k ? ' selected' : ''}>${T(METALES[k].nombre)}</option>`).join('') + `</select><div class="tic" aria-hidden="true">${CU.aspOk ? '✓' : ''}</div></div>`;
+        if (CU.compOk) html += `<h3>${T('Compara tu cilindro con el muestrario: ¿cuál es?')}</h3><div class="muestrario elegir" id="muestrario" role="group" aria-label="${T('Muestrario de metales')}"></div>`;
         html += tecHtml() + '</div>';
         if (CU.aspOk) {
             const media = (CU.val.t1 + CU.val.t2) / 2;
@@ -476,7 +505,7 @@ function pintarCuaderno(mantenerFoco) {
             <div class="fia"><b>${T('¿Cuánto te fías?')}</b> ${lista.length ? lista.map(q => esc(q.txt)).join(' ') : T('El traslado fue limpio. Lo que más pesa es la subida de temperatura del agua: son pocos grados y cada décima cuenta.')}${bach ? ' ' + T('La lectura del baño (± 0,5 °C) casi no influye: el metal se enfría {d} °C.', { d: i18n.num(CU.val.t2 - CU.val.te, 0) }) : ''}</div>
             <div class="otro"><p class="nota">${T('Práctica terminada. Prueba con otro cilindro o repite esta (↺) para mejorar tu traslado.')}</p></div>`;
     }
-    if (paso >= 5) html += `<div class="mini"><div class="mini-cab"><span>${T('<i>T</i> (°C) frente a <i>t</i> (s)')}</span><button type="button" class="bot" id="btn-grafica">⤢ ${T(bach && CU.ok.te && !CU.reglaOk ? 'Ampliar y extrapolar' : 'Ampliar')}</button></div><svg id="mini-svg" viewBox="0 0 360 100" role="img"></svg></div>`;
+    if (paso >= 6) html += `<div class="mini"><div class="mini-cab"><span>${T('<i>T</i> (°C) frente a <i>t</i> (s)')}</span><button type="button" class="bot" id="btn-grafica">⤢ ${T(bach && CU.ok.te && !CU.reglaOk ? 'Ampliar y extrapolar' : 'Ampliar')}</button></div><svg id="mini-svg" viewBox="0 0 360 100" role="img"></svg></div>`;
     cuerpo.innerHTML = html;
     pie.innerHTML = `<span class="nota">${T('c del agua')}: ${C_AGUA} J/(kg·K)</span><button type="button" class="bot" id="btn-csv">⤓ ${T('Exportar CSV')}</button>`;
 
@@ -494,7 +523,8 @@ function pintarCuaderno(mantenerFoco) {
     });
     cuerpo.querySelectorAll('[data-comp]').forEach(b => b.addEventListener('click', () => { CU.comp[b.dataset.comp] = !CU.comp[b.dataset.comp]; b.setAttribute('aria-pressed', !!CU.comp[b.dataset.comp]); }));
     const bc = document.getElementById('btn-comp'); if (bc) bc.addEventListener('click', comprobarCompatibles);
-    const sa = document.getElementById('sel-aspecto'); if (sa) sa.addEventListener('change', () => elegirAspecto(sa.value));
+    pintarMuestrario(document.getElementById('muestrario'), true);
+    cuerpo.querySelectorAll('[data-calc]').forEach(b => b.addEventListener('click', () => abrirCalculo(b.dataset.calc)));
     cuerpo.querySelectorAll('[data-resp]').forEach(b => b.addEventListener('click', () => elegirRespuesta(+b.dataset.resp)));
     const ms = document.getElementById('mini-svg');
     if (ms) { dibujarCurva(ms, 360, 100, false); document.getElementById('btn-grafica').addEventListener('click', abrirGrafica); }
@@ -508,6 +538,172 @@ function pintarCuaderno(mantenerFoco) {
         if (!destino || destino.readOnly || destino.disabled) destino = cuerpo.querySelector('.caja.activa');
         if (destino && activo !== document.body) destino.focus({ preventScroll: true });
     }
+}
+
+// ── Muestrario de metales ──────────────────────────────────
+// Seis cilindros rotulados para comparar con el de la práctica: el aspecto distingue lo que el
+// calor específico no puede (cobre, cinc y latón tienen casi el mismo).
+function pintarMuestrario(cont, elegir) {
+    if (!cont) return;
+    cont.innerHTML = ORDEN_TABLA.map(k => {
+        const m = METALES[k], nombre = i18n.t(m.nombre), dentro = `<svg viewBox="-28 -1 56 60" width="32" height="34" aria-hidden="true" data-mat="${k}"></svg><span><b>${nombre}</b>${elegir ? '' : `<small>${i18n.t(m.aspecto)}</small>`}</span>`;
+        return elegir
+            ? `<button type="button" class="muestra${CU.aspecto === k ? (CU.aspOk ? ' acierto' : ' fallo') : ''}" data-asp="${k}" ${CU.aspOk ? 'disabled' : ''} aria-label="${esc(nombre + ': ' + i18n.t(m.aspecto))}">${dentro}</button>`
+            : `<div class="muestra">${dentro}</div>`;
+    }).join('');
+    cont.querySelectorAll('svg[data-mat]').forEach(sv => K.cilindro(sv, 0, 0, sv.dataset.mat, 46, null));
+    if (elegir) cont.querySelectorAll('[data-asp]').forEach(b => b.addEventListener('click', () => elegirAspecto(b.dataset.asp)));
+}
+
+// ── Ventana de cálculo ─────────────────────────────────────
+// Arriba, la fórmula con símbolos; debajo, la misma fórmula con huecos. El alumno lleva cada dato a
+// su hueco (tocando el dato o arrastrándolo) y pulsa Calcular. Si está bien, ve el resultado, lo que
+// dicen las cifras significativas y puede pasarlo al cuaderno.
+const FORMULAS = {
+    q: {
+        titulo: 'Calor ganado por el agua y el calorímetro',
+        idea: 'El agua y el vaso del calorímetro han subido de <i>T</i><sub>1</sub> a <i>T</i><sub>e</sub>. El calor que han ganado es su masa, por el calor específico del agua, por lo que ha subido la temperatura.',
+        piezas: ['<i>Q</i> =', '(', ['<i>m</i><sub>agua</sub>'], '+', ['<i>m</i><sub>calorímetro</sub>'], ')', '·', ['<i>c</i><sub>agua</sub>'], '·', '(', ['<i>T</i><sub>e</sub>'], '−', ['<i>T</i><sub>1</sub>'], ')'],
+        bien: [['ma', 'eq'], ['ma', 'eq'], ['cagua'], ['te'], ['t1']],
+    },
+    c: {
+        titulo: 'Calor específico del metal',
+        idea: 'Ese mismo calor es el que ha cedido el metal al enfriarse de <i>T</i><sub>2</sub> a <i>T</i><sub>e</sub>. Su calor específico es ese calor, entre la masa del metal y entre lo que ha bajado su temperatura.',
+        piezas: ['<i>c</i> =', ['<i>Q</i>'], '/', '(', ['<i>m</i><sub>metal</sub>'], '·', '(', ['<i>T</i><sub>2</sub>'], '−', ['<i>T</i><sub>e</sub>'], ')', ')'],
+        bien: [['q'], ['mm'], ['t2'], ['te']],
+    },
+};
+function datosCalculo() {
+    const n = (v, d) => i18n.num(v, d), T = s => i18n.t(s), V = CU.val;
+    const d = [
+        { k: 'mm', rot: T('Masa del metal'), v: V.mm / 1000, txt: n(V.mm / 1000, 4) + ' kg', nota: n(V.mm, 1) + ' g' },
+        { k: 'ma', rot: T('Masa de agua'), v: V.ma / 1000, txt: n(V.ma / 1000, 4) + ' kg', nota: n(V.ma, 1) + ' g' },
+        { k: 'eq', rot: T('Calorímetro: equivale a esta masa de agua'), v: EQUIVALENTE / 1000, txt: n(EQUIVALENTE / 1000, 3) + ' kg', nota: EQUIVALENTE + ' g' },
+        { k: 'cagua', rot: T('Calor específico del agua'), v: C_AGUA, txt: C_AGUA + ' J/(kg·K)' },
+        { k: 't1', rot: T('Agua fría') + ', <i>T</i><sub>1</sub>', v: V.t1, txt: n(V.t1, 1) + ' °C' },
+        { k: 't2', rot: T('Metal caliente') + ', <i>T</i><sub>2</sub>', v: V.t2, txt: n(V.t2, 1) + ' °C' },
+        { k: 'te', rot: T('Equilibrio') + ', <i>T</i><sub>e</sub>', v: V.te, txt: n(V.te, 1) + ' °C' },
+    ];
+    if (CU.ok.q) d.push({ k: 'q', rot: T('Calor ganado') + ', <i>Q</i>', v: V.qSI, txt: n(V.qSI, 0) + ' J' });
+    return d;
+}
+function cifras(dT) { return Math.min(3, String(Math.round(Math.abs(dT) * 10)).length); }
+function abrirCalculo(cual) {
+    if (CU.ok[cual] || (cual === 'c' && !CU.ok.q)) return;
+    const n = FORMULAS[cual].bien.length;
+    if (!CU.calc || CU.calc.cual !== cual) CU.calc = { cual, huecos: Array(n).fill(null), activo: 0, mal: [], msg: null, res: null };
+    document.getElementById('velo').hidden = false;
+    document.getElementById('calc').hidden = false;
+    pintarCalculo();
+    const foco = document.querySelector('#calc .dato:not(:disabled)');
+    if (foco) foco.focus({ preventScroll: true });
+}
+function cerrarCalculo() {
+    const s = document.getElementById('calc');
+    if (!s || s.hidden) return;
+    s.hidden = true; document.getElementById('velo').hidden = true;
+    const b = document.querySelector('[data-calc]:not(:disabled)'); if (b) b.focus({ preventScroll: true });
+}
+function ponerDato(k, hueco) {
+    const X = CU.calc;
+    if (!X || X.res) return;
+    const ya = X.huecos.indexOf(k);
+    if (ya >= 0) X.huecos[ya] = null;
+    if (hueco == null) hueco = X.huecos[X.activo] == null || X.mal.includes(X.activo) ? X.activo : X.huecos.indexOf(null);
+    if (hueco < 0) return;
+    X.huecos[hueco] = k; X.mal = X.mal.filter(i => i !== hueco && i !== ya); X.msg = null;
+    const libre = X.huecos.indexOf(null);
+    X.activo = libre >= 0 ? libre : X.mal.length ? X.mal[0] : hueco;
+    pintarCalculo();
+}
+function quitarDato(hueco) {
+    const X = CU.calc;
+    if (!X || X.res) return;
+    X.huecos[hueco] = null; X.activo = X.huecos.indexOf(null); X.mal = X.mal.filter(i => i !== hueco); X.msg = null;
+    pintarCalculo();
+}
+function calcular() {
+    const X = CU.calc, F = FORMULAS[X.cual], h = X.huecos, T = (s, v) => i18n.t(s, v), V = CU.val, n = (v, d) => i18n.num(v, d);
+    if (h.includes(null)) return;
+    const usados = new Set();
+    X.mal = h.map((k, i) => { const ok = F.bien[i].includes(k) && !usados.has(k); usados.add(k); return ok ? -1 : i; }).filter(i => i >= 0);
+    if (X.mal.length) {
+        const hay = k => h.includes(k);
+        if (X.cual === 'q') {
+            if (hay('mm')) X.msg = T('La masa del metal no entra en este cálculo: lo que aquí se calienta es el agua, y el vaso del calorímetro con ella.');
+            else if (hay('t2')) X.msg = T('T2 es la temperatura del metal caliente. El agua empezó en T1 y acabó en Te.');
+            else if (h[3] === 't1' && h[4] === 'te') X.msg = T('La resta está al revés: el agua ha subido desde T1 hasta Te, así que es Te − T1.');
+            else X.msg = T('Revisa los huecos marcados: cada dato va debajo de su símbolo.');
+        } else {
+            if (hay('ma') || hay('eq') || hay('cagua') || hay('t1')) X.msg = T('Ahora se trata del metal: su masa y lo que se ha enfriado, de T2 a Te. Los datos del agua ya están dentro de Q.');
+            else if (h[2] === 'te' && h[3] === 't2') X.msg = T('La resta está al revés: el metal se ha enfriado desde T2 hasta Te, así que es T2 − Te.');
+            else X.msg = T('Revisa los huecos marcados: cada dato va debajo de su símbolo.');
+        }
+        X.activo = X.mal[0];
+        anunciar(X.msg);
+    } else {
+        const dTa = V.te - V.t1, ns = cifras(dTa), red = (v, c) => Number(v.toPrecision(c));
+        if (X.cual === 'q') {
+            const bruto = (V.ma + EQUIVALENTE) / 1000 * C_AGUA * dTa;
+            X.res = { bruto, valor: red(bruto, ns + 1), uni: 'J',
+                cuenta: `<i>Q</i> = ${n((V.ma + EQUIVALENTE) / 1000, 4)} kg · ${C_AGUA} J/(kg·K) · ${n(dTa, 1)} K = <b>${n(bruto, 2)} J</b>`,
+                msg: T('La calculadora da muchas cifras, pero no todas valen. La subida de temperatura, {d} °C, solo tiene {n} cifras significativas, así que el resultado no puede tener más: Q ≈ {a} J. Como vas a seguir calculando con él, se guarda una cifra más para no arrastrar el redondeo: <b>Q = {b} J</b>.', { d: n(dTa, 1), n: ns, a: n(red(bruto, ns), 0), b: n(red(bruto, ns + 1), 0) }) };
+        } else {
+            const dTm = V.t2 - V.te, bruto = V.qSI / (V.mm / 1000 * dTm);
+            X.res = { bruto, valor: red(bruto, ns), uni: 'J/(kg·K)',
+                cuenta: `<i>c</i> = ${n(V.qSI, 0)} J / (${n(V.mm / 1000, 4)} kg · ${n(dTm, 1)} K) = <b>${n(bruto, 2)} J/(kg·K)</b>`,
+                msg: T('El dato con menos cifras significativas sigue siendo la subida de temperatura del agua ({d} °C, {n} cifras). El resultado final se da con esas mismas cifras: <b>c = {b} J/(kg·K)</b>. Una diferencia de temperatura vale lo mismo en °C que en K.', { d: n(dTa, 1), n: ns, b: n(red(bruto, ns), 0) }) };
+        }
+        X.msg = null;
+        anunciar(i18n.t('Cálculo correcto.') + ' ' + X.res.msg.replace(/<[^>]+>/g, ''));
+    }
+    pintarCalculo();
+    const foco = document.getElementById(X.res ? 'calc-pasar' : 'calc-calcular'); if (foco) foco.focus({ preventScroll: true });
+}
+function transferir() {
+    const X = CU.calc;
+    if (!X || !X.res) return;
+    const id = X.cual;
+    CU.val[id] = X.res.valor; CU.val[id + 'SI'] = X.res.valor;
+    CU.txt[id] = i18n.num(X.res.valor, 0); CU.uni[id] = X.res.uni; CU.ok[id] = true;
+    CU.tec = { tipo: 'bien', msg: id === 'q' ? i18n.t('Calor ganado por el agua y el calorímetro: {q} J. Es el mismo calor que ha cedido el metal. Ahora, su calor específico.', { q: CU.txt.q }) : valoracion() };
+    CU.calc = null;
+    cerrarCalculo();
+    anunciar(CU.tec.msg);
+    renderGuion(); renderCuaderno();
+    const b = document.querySelector('[data-calc]:not(:disabled)'); if (b) b.focus({ preventScroll: true });
+}
+function pintarCalculo() {
+    const X = CU.calc, F = FORMULAS[X.cual], T = s => i18n.t(s), datos = datosCalculo(), porK = {};
+    datos.forEach(d => { porK[d.k] = d; });
+    document.getElementById('calc-titulo').textContent = T(F.titulo);
+    let ih = -1;
+    const formula = F.piezas.map(p => {
+        if (typeof p === 'string') return `<span class="pz op"><span>${p}</span><span>${p.replace(/<i>[Qc]<\/i> =/, '=')}</span></span>`;
+        ih++;
+        const k = X.huecos[ih], cls = 'hueco' + (k ? ' lleno' : '') + (X.mal.includes(ih) ? ' mal' : '') + (!X.res && X.activo === ih ? ' activo' : '');
+        return `<span class="pz"><span class="simb">${p[0]}</span><button type="button" class="${cls}" data-hueco="${ih}" ${X.res ? 'disabled' : ''} aria-label="${esc(T('Hueco') + ' ' + (ih + 1) + (k ? ': ' + porK[k].txt : ''))}">${k ? esc(porK[k].txt) : '&nbsp;'}</button></span>`;
+    }).join('');
+    const fichas = datos.map(d => `<button type="button" class="dato${X.huecos.includes(d.k) ? ' usado' : ''}" data-dato="${d.k}" draggable="true" ${X.res ? 'disabled' : ''}><small>${d.rot}</small><b>${esc(d.txt)}</b>${d.nota ? `<em>${esc(d.nota)}</em>` : ''}</button>`).join('');
+    let pie;
+    if (X.res) pie = `<p class="cuenta">${X.res.cuenta}</p><p class="cifras">${X.res.msg}</p><div class="botones"><button type="button" class="bot bot-lleno" id="calc-pasar">${T('Transferir resultado')}</button></div>`;
+    else pie = (X.msg ? `<p class="pega">${esc(X.msg)}</p>` : `<p class="ayuda">${T('Toca un dato para llevarlo al hueco resaltado, o arrástralo hasta su sitio. Toca un hueco para vaciarlo. Sobran datos: no todos entran en este cálculo.')}</p>`) +
+        `<div class="botones"><button type="button" class="bot bot-lleno" id="calc-calcular" ${X.huecos.includes(null) ? 'disabled' : ''}>${T('Calcular')}</button></div>`;
+    const cuerpo = document.getElementById('calc-cuerpo');
+    cuerpo.innerHTML = `<p class="idea">${T(F.idea)}</p><div class="formula" role="group" aria-label="${esc(T('Fórmula'))}">${formula}</div><h4>${T('Tus datos')}</h4><div class="datos">${fichas}</div><div class="calc-pie" aria-live="polite">${pie}</div>`;
+    cuerpo.querySelectorAll('[data-dato]').forEach(b => {
+        b.addEventListener('click', () => ponerDato(b.dataset.dato));
+        b.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', b.dataset.dato); e.dataTransfer.effectAllowed = 'move'; });
+    });
+    cuerpo.querySelectorAll('[data-hueco]').forEach(b => {
+        const i = +b.dataset.hueco;
+        b.addEventListener('click', () => { if (X.huecos[i]) quitarDato(i); else { X.activo = i; pintarCalculo(); } });
+        b.addEventListener('dragover', e => { e.preventDefault(); b.classList.add('sobre-el'); });
+        b.addEventListener('dragleave', () => b.classList.remove('sobre-el'));
+        b.addEventListener('drop', e => { e.preventDefault(); const k = e.dataTransfer.getData('text/plain'); if (porK[k]) ponerDato(k, i); });
+    });
+    const bc = document.getElementById('calc-calcular'); if (bc) bc.addEventListener('click', calcular);
+    const bp = document.getElementById('calc-pasar'); if (bp) bp.addEventListener('click', transferir);
 }
 
 // ── CSV para corregir ──────────────────────────────────────
@@ -535,4 +731,6 @@ function exportarCSV() {
 function prepararCuaderno() {
     document.getElementById('guion-cab').addEventListener('click', () => { CU.guionAbierto = !CU.guionAbierto; renderGuion(); });
     prepararGrafica();
+    document.getElementById('calc-cerrar').addEventListener('click', cerrarCalculo);
+    document.getElementById('velo').addEventListener('click', cerrarCalculo);
 }

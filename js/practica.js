@@ -9,7 +9,8 @@
 //  tiempo en el baño, agua sin remover, boca sin tapón, salpicar,
 //  paralaje) y a eso se suma la incertidumbre de cada instrumento.
 //  Todo se maneja con gestos sobre el material: el cilindro se
-//  lleva colgado de su hilo, el frasco se aprieta, el tapón se
+//  lleva colgado de su hilo (pasa por delante del material, sin
+//  chocar con él), el frasco se aprieta, el tapón se
 //  quita y se pone, el pomo del agitador sube y baja.
 // ============================================================
 
@@ -23,9 +24,9 @@ const TAU_BANO = 1200;        // s: lo que tarda el baño en enfriarse solo
 const TAU_METAL_BANO = 40;    // s: el cilindro tarda en llegar, entero, a la temperatura del agua
 const TAU_METAL_CAL = 10;     // s: el metal cede su calor al agua que lo toca
 const TAU_MEZCLA = { agitando: 2, quieto: 120 };   // s: el agua templada de arriba se mezcla con la de abajo
-const TAU_FUGA = { tapado: 3000, abierto: 450 };   // s: calor que se escapa del calorímetro
+const TAU_FUGA = { tapado: 12000, abierto: 1500 }; // s: calor que se escapa del calorímetro
 const TAU_SONDA = 2.5, TAU_VIDRIO = 8;
-const H_AIRE = 45;            // W/(m²·K): el metal mojado se enfría en el aire (convección y evaporación)
+const H_AIRE = 25;            // W/(m²·K): el metal mojado se enfría en el aire (convección y evaporación)
 const CAPA = 0.3;             // parte del agua del calorímetro que queda arriba, templada, si no se remueve
 const GOTAS_AL_SALIR = 1.2;   // g de agua hirviendo pegada al cilindro al sacarlo
 const GOTAS_PELICULA = 0.25;  // g que no gotean solos: hay que sacudirlos
@@ -38,14 +39,14 @@ const CADA_PANTALLA = 0.5;    // s (reales) entre lecturas de la sonda
 const E = {
     nivel: 'guiada', curso: 'eso', tema: 'claro', fijo: false, cilindro: null,
     gafas: false, corte: 0, factor: 10, tLab: 0,
-    pot: 3, mandoCalor: 1, mandoAgita: 0, tBano: SALA.tEb, tVidrio: SALA.tEb, ojo: 80,
-    bal: { on: true, tara: 0, pantalla: 0, estable: true },
+    pot: 0, mandoCalor: 0, mandoAgita: 0, tBano: 21, tVidrio: 21, ojo: 80,
+    bal: { on: false, tara: 0, pantalla: 0, estable: true, tarada: false },
     frasco: { est: 'casa', x: XF, y: APOYO, agua: AGUA_FRASCO, aprieta: false },
     tapon: { est: 'puesto', x: X_MESA, y: APOYO },
     cal: { agua: 0, tCapa: 21, tFondo: 21 },
     agit: { ag: 14, act: 0, auto: 0 },
-    dig: { on: true, pantalla: 21, tSonda: 21, estable: true, quietas: 9, tPant: 0, hold: 0 },
-    cil: { est: 'mesa', x: X_MESA, y: 0, L: 0, T: 21, gotas: 0, ang: 0, om: 0, tx: 0, tb: 0, segBano: 0, enAgua: false },
+    dig: { on: false, pantalla: 21, tSonda: 21, estable: true, quietas: 9, tPant: 0, hold: 0 },
+    cil: { est: 'mesa', dentro: null, x: X_MESA, y: 0, L: 0, T: 21, gotas: 0, ang: 0, om: 0, tx: 0, tb: 0, segBano: 0, enAgua: false },
     mezcla: null, reg: {}, curva: [], tCurva: 0, teMax: -99,
     particulas: [], charcos: [], fluye: 0,
     aviso: null, bloqueado: false, panX: 0,
@@ -53,6 +54,8 @@ const E = {
 let ahora = 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const guiada = () => E.nivel === 'guiada';
+// La balanza, recién encendida, no marca cero: hay que tararla
+const desvioBalanza = () => 0.3 + (String(E.cilindro.id).charCodeAt(0) % 4) * 0.1;
 const Cmetal = () => E.cilindro.masa / 1000 * METALES[E.cilindro.mat].c;       // J/K
 
 // ── Parámetros del enlace ──────────────────────────────────
@@ -89,16 +92,16 @@ function enlaceClase() {
 function reiniciar() {
     const C = E.cilindro, L = K.CIL_CAB + C.h;
     Object.assign(E, {
-        gafas: false, factor: 10, tLab: 0, pot: 3, mandoCalor: 1, mandoAgita: 0, tBano: SALA.tEb, tVidrio: SALA.tEb, ojo: 80,
-        mezcla: null, reg: { salpicado: 0, sinTapon: 0, sobreBoca: 0 }, curva: [], tCurva: 0, teMax: -99, particulas: [], charcos: [], fluye: 0, aviso: null,
+        gafas: false, factor: 10, tLab: 0, pot: 0, mandoCalor: 0, mandoAgita: 0, tBano: C.tSala, tVidrio: C.tSala, ojo: 80,
+        mezcla: null, reg: { salpicado: 0, sinTapon: 0, sobreBoca: 0, mojado: false, paso2: false }, curva: [], tCurva: 0, teMax: -99, particulas: [], charcos: [], fluye: 0, aviso: null,
     });
-    Object.assign(E.bal, { on: true, tara: 0, pantalla: 0, estable: true });
+    Object.assign(E.bal, { on: false, tara: 0, pantalla: 0, estable: true, tarada: false });
     Object.assign(E.frasco, { est: 'casa', x: XF, y: APOYO, agua: AGUA_FRASCO, aprieta: false, destino: null });
     Object.assign(E.tapon, { est: 'puesto', x: X_MESA, y: APOYO });
     Object.assign(E.cal, { agua: 0, tCapa: C.tSala, tFondo: C.tSala });
     Object.assign(E.agit, { ag: 14, act: 0, auto: 0 });
-    Object.assign(E.dig, { on: true, pantalla: C.tSala, tSonda: C.tSala, estable: true, quietas: 9, tPant: 0, hold: 0 });
-    Object.assign(E.cil, { est: 'mesa', previo: 'mesa', x: X_MESA, y: APOYO - L, L, T: C.tSala, gotas: 0, ang: 0, om: 0, segBano: 0, enAgua: false, ruta: null, vx: 0, vy: 0, tSac: 0, goteo: 0 });
+    Object.assign(E.dig, { on: false, pantalla: C.tSala, tSonda: C.tSala, estable: true, quietas: 9, tPant: 0, hold: 0 });
+    Object.assign(E.cil, { est: 'mesa', previo: 'mesa', dentro: null, x: X_MESA, y: APOYO - L, L, T: C.tSala, gotas: 0, ang: 0, om: 0, segBano: 0, enAgua: false, mojado: false, ruta: null, vx: 0, vy: 0, tSac: 0, goteo: 0 });
     arrastre = null;
     cuadernoNuevo();
     dibujarBanco();
@@ -141,13 +144,15 @@ function estadoChip() {
     const c = E.cil;
     if (E.aviso && ahora - E.aviso.t < 7000) return { txt: E.aviso.txt, tipo: 'aviso' };
     if (!E.gafas) return { txt: i18n.t('Ponte las gafas de seguridad: toca las que cuelgan de la pared'), tipo: 'info' };
+    if (E.reg.mojado) return { txt: '! ' + i18n.t('Has pesado el cilindro mojado: las gotas también pesan. Hay que empezar de nuevo (↺)'), tipo: 'aviso' };
     if (E.fluye) return { txt: i18n.t('Echando agua en el calorímetro…'), tipo: 'info' };
     if ((c.est === 'aire' || c.est === 'viaja') && c.T > 40) {
         if (c.gotas > 0.3) return { txt: '! ' + i18n.t('Lleva gotas de agua hirviendo: sacúdelo'), tipo: 'aviso' };
         return { txt: i18n.t('En el aire el metal se enfría: no te entretengas'), tipo: 'info' };
     }
-    if (arrastre && arrastre.que === 'ojo' || (guiada() && pasoActual() === 4)) {
-        if (!hierve()) return { txt: '! ' + i18n.t('El agua ha dejado de hervir: sube el calor de la placa'), tipo: 'aviso' };
+    if (arrastre && arrastre.que === 'ojo' || (guiada() && pasoActual() === 5)) {
+        if (!hierve()) return E.pot ? { txt: i18n.t('El agua se está calentando: aún no hierve'), tipo: 'info' } : { txt: '! ' + i18n.t('La placa está apagada: gira el mando del calor'), tipo: 'aviso' };
+        if (c.est === 'bano' && c.segBano < MIN_BANO) return { txt: i18n.t('Cilindro en agua hirviendo: {t} de 5:00', { t: minSeg(c.segBano) }), tipo: 'info' };
         if (ojoBien()) return { txt: '✓ ' + i18n.t('Ojo a la altura del final de la columna'), tipo: 'ok' };
         if (Math.abs(E.ojo - E.tVidrio) > LUPA.r / (K.TERMO.px * LUPA.z)) return { txt: i18n.t('Lleva el ojo hasta el final de la columna roja'), tipo: 'info' };
         return { txt: i18n.t(E.ojo > E.tVidrio ? 'Ojo por encima de la columna: error de paralaje' : 'Ojo por debajo de la columna: error de paralaje'), tipo: 'info' };
@@ -159,7 +164,7 @@ function estadoChip() {
         return { txt: '✓ ' + i18n.t('Temperatura estable: equilibrio térmico'), tipo: 'ok' };
     }
     if (c.est === 'bano') {
-        if (!hierve()) return { txt: '! ' + i18n.t('El agua no hierve: sube el calor de la placa'), tipo: 'aviso' };
+        if (!hierve()) return E.pot ? { txt: i18n.t('El agua se está calentando: {T} °C. Mientras, sigue con el guion', { T: i18n.num(E.tBano, 0) }), tipo: 'info' } : { txt: '! ' + i18n.t('La placa está apagada: gira el mando del calor'), tipo: 'aviso' };
         if (c.segBano >= MIN_BANO) return { txt: '✓ ' + i18n.t('El cilindro lleva más de 5 minutos en agua hirviendo'), tipo: 'ok' };
         return { txt: i18n.t('Cilindro en agua hirviendo: {t} de 5:00', { t: minSeg(c.segBano) }), tipo: 'info' };
     }
@@ -187,7 +192,7 @@ function avanzarTermica(dt) {                               // dt en segundos de
         const q = Cm / TAU_METAL_BANO * (subB / cuerpo) * (E.tBano - c.T) * Math.min(dt, 8);
         c.T += q / Cm; E.tBano -= q / C_BANO;
         if (subB > cuerpo * .9 && hierve()) c.segBano += dt;
-        if (subB > 6) c.enAgua = true;
+        if (subB > 6) { c.enAgua = true; c.mojado = true; }
     } else if (c.enAgua) {                                   // acaba de salir del agua: se lleva gotas pegadas
         c.enAgua = false;
         c.gotas = Math.max(c.gotas, GOTAS_AL_SALIR);
@@ -299,7 +304,7 @@ function avanzarGotas(dt) {
     E.charcos = E.charcos.filter(q => q.vida > 0).slice(-14);
 }
 
-// ── Obstáculos: por dónde puede pasar el cilindro ──────────
+// ── Dónde caen las gotas ───────────────────────────────────
 // Perfil del banco visto de frente: [x1, x2, y de arriba]. El hueco de la boca solo existe sin tapón.
 function perfil() {
     const boca = E.tapon.est === 'puesto' ? CAL.tapa - 23 : CAL.fondo;
@@ -317,81 +322,130 @@ function sueloEn(x, mitad) {
     perfil().forEach(s => { if (x + mitad > s[0] && x - mitad < s[1] && s[2] < y) y = s[2]; });
     return y;
 }
-const MITAD = K.CIL_W / 2 - .4;
-function moverCilindro(tx, tb) {
-    const c = E.cil;
-    let x = c.x, b = c.y + c.L;
-    tb = Math.max(tb, c.L + 4);
-    tx = clamp(tx, MITAD + 2, W - MITAD - 2);
-    if (E.tapon.est !== 'puesto' && Math.abs(tx - XC) < 20 && tb > CAL.tapa - 40) tx = XC;      // la boca guía el cilindro
-    const n = Math.max(1, Math.ceil(Math.abs(tx - x) / 6));
-    for (let i = 1; i <= n; i++) {
-        b = Math.min(tb, sueloEn(x, MITAD));
-        const xi = c.x + (tx - c.x) * i / n;
-        if (b <= sueloEn(xi, MITAD)) x = xi; else break;
-    }
-    b = Math.min(tb, sueloEn(x, MITAD));
-    c.x = Math.abs(x - XC) < .6 ? XC : x; c.y = b - c.L;
-}
 
 // ── Cilindro: llevarlo, soltarlo y que vaya solo ───────────
+// El cilindro se lleva por delante del material (el banco tiene fondo), así que no choca con nada.
+// Solo entra en el vaso del baño o en el calorímetro si baja por su boca desde arriba: entonces
+// c.dentro dice dónde está y no sale más que por arriba.
+const MITAD = K.CIL_W / 2 - .4;
+const BANO_X = () => [V.xl + 9 + MITAD, XT - 18 - MITAD];
+function moverCilindro(tx, tb, dt) {
+    const c = E.cil, b0 = c.y + c.L, B = BANO_X();
+    tb = clamp(tb, c.L + 4, APOYO);
+    tx = clamp(tx, MITAD + 2, W - MITAD - 2);
+    // Dentro de un vaso solo se sale por arriba. Si la mano tira hacia un lado, el cilindro sube solo hasta la boca
+    const sube = (fuera, borde) => fuera ? Math.max(borde - 3, b0 - 1700 * (dt || .016)) : tb;
+    if (c.dentro === 'bano') {
+        tb = sube(tx < B[0] - 26 || tx > B[1] + 26, V.yt);
+        if (tb <= V.yt - 2) c.dentro = null;
+        else { tx = clamp(tx, B[0], B[1]); tb = Math.min(tb, B_BANO); }
+    } else if (c.dentro === 'cal') {
+        tb = sube(Math.abs(tx - XC) > 46, CAL.tapa);
+        if (tb <= CAL.tapa - 2) c.dentro = null;
+        else { tx = XC; tb = Math.min(tb, CAL.fondo); }
+    }
+    if (!c.dentro) {
+        const abierta = E.tapon.est !== 'puesto' && !E.mezcla;
+        if (abierta && Math.abs(tx - XC) < 24 && b0 <= CAL.tapa + 4 && tb > CAL.tapa - 40) {     // la boca guía el cilindro
+            tx = XC;
+            if (tb > CAL.tapa) { c.dentro = 'cal'; tb = Math.min(tb, CAL.fondo); }
+        } else if (b0 <= V.yt + 4 && tb > V.yt && tx > B[0] - 14 && tx < B[1] + 14) {
+            c.dentro = 'bano'; tx = clamp(tx, B[0], B[1]); tb = Math.min(tb, B_BANO);
+        }
+    }
+    c.x = tx; c.y = tb - c.L;
+}
 const SITIOS = {
     mesa: () => ({ x: X_MESA, b: APOYO }),
     balanza: () => ({ x: XB, b: PLATO }),
     bano: () => ({ x: XCIL, b: B_BANO }),
     cal: () => ({ x: XC, b: CAL.fondo }),
 };
-function irA(est, directo) {
-    const c = E.cil, d = SITIOS[est](), b = c.y + c.L, alto = Math.min(b, 150);
-    c.ruta = directo ? [[d.x, d.b]] : [[c.x, alto], [d.x, alto], [d.x, d.b]];
-    c.destino = est; c.est = 'viaja'; c.ang = 0; c.om = 0;
+const BORDE = { bano: () => V.yt - 12, cal: () => CAL.tapa - 12 };
+function irA(est) {
+    const c = E.cil, d = SITIOS[est](), ruta = [];
+    let y = c.y + c.L;
+    if (c.dentro && c.dentro !== est) { y = BORDE[c.dentro](); ruta.push([c.x, y]); }      // sale por arriba
+    if (BORDE[est] && c.dentro !== est) {                                                    // entra por la boca
+        const alto = Math.min(y, BORDE[est]());
+        ruta.push([c.x, alto], [d.x, alto]);
+    }
+    ruta.push([d.x, d.b]);
+    c.ruta = ruta; c.destino = est; c.est = 'viaja'; c.ang = 0; c.om = 0;
 }
 function cogerCilindro() {
     const c = E.cil;
     if (sinGafas()) return false;
     if (c.est === 'viaja') return false;
-    if (c.est === 'cal') {
+    if (c.est === 'cal' && (E.mezcla || E.tapon.est === 'puesto')) {
         aviso(E.mezcla ? i18n.t('El cilindro ya ha cedido calor al agua. Para repetir la medida, empieza de nuevo (↺).') : i18n.t('Quita antes el tapón.'));
         return false;
     }
     c.previo = c.est; c.est = 'aire'; c.vx = 0; c.vy = 0; c.ang = 0; c.om = 0;
+    c.dentro = c.previo === 'bano' || c.previo === 'cal' ? c.previo : null;
     c.tx = c.x; c.tb = c.y + c.L;
     return true;
 }
 function soltarCilindro() {
     const c = E.cil, b = c.y + c.L;
     if (c.est !== 'aire') return;
-    if (c.x === XC && b > CAL.tapa + 4) {
-        // Dentro del calorímetro. Si se suelta desde arriba, cae de golpe y salpica
-        const caida = (CAL.fondo - E.cal.agua * PX_G) - b;
+    // si se suelta mientras aún sale de un vaso, cuenta el sitio al que lo llevaba la mano
+    const x = clamp(c.tx, MITAD + 2, W - MITAD - 2), saliendo = c.dentro && Math.abs(x - c.x) > 40;
+    const den = saliendo ? null : c.dentro;
+    const vuelve = () => {
+        const a = c.previo === 'mesa' && E.tapon.est !== 'puesto' ? 'balanza' : c.previo;
+        irA(a === 'balanza' && E.frasco.est === 'plato' ? 'mesa' : a);
+        return a;
+    };
+    const sobreBoca = Math.abs(x - XC) < 30 && b <= CAL.tapa + 4;
+    if (den === 'cal' || (sobreBoca && E.tapon.est !== 'puesto' && !E.mezcla)) {
+        // Soltado dentro de la boca o encima de ella: cae de golpe y, si hay agua, salpica
+        const caida = (CAL.fondo - E.cal.agua * PX_G) - Math.max(b, CAL.tapa);
         if (E.cal.agua > 1 && caida > 14) {
-            const g = Math.min(9, 2 + caida * 0.06);
+            const g = Math.min(6, 1 + caida * 0.04);
             E.cal.agua -= g; E.reg.salpicado += g;
             for (let i = 0; i < 5; i++) E.charcos.push({ x: XC + (i % 2 ? 1 : -1) * (36 + i * 9), y: CAL.tapa - .5, r: 2.4 + (i % 3) * .5, vida: 60 });
             aviso(i18n.t('Has soltado el cilindro desde arriba y ha salpicado: ahora hay menos agua de la que has apuntado.'));
         }
-        irA('cal', true);
-    } else if (c.x > V.xl + 9 + MITAD - 1 && c.x < XT - 18 - MITAD + 1 && b > V.yt + 8) irA('bano', true);
-    else if (Math.abs(c.x - XB) < 66 && b > PLATO - 90) {
-        if (E.frasco.est === 'plato') { aviso(i18n.t('El plato está ocupado por el frasco.')); irA(c.previo === 'balanza' ? 'mesa' : c.previo); }
-        else irA('balanza', Math.abs(c.x - XB) < 50);
-    } else if (Math.abs(c.x - X_MESA) < 48 && b > APOYO - 100 && E.tapon.est === 'puesto') irA('mesa', true);
+        c.x = XC; c.dentro = 'cal'; c.y = Math.max(b, CAL.tapa + 1) - c.L;
+        irA('cal'); c.rapido = true;
+    } else if (den === 'bano' || (x > V.xl - 12 && x < V.xr + 12)) irA('bano');
+    else if (Math.abs(x - XB) < 88) {
+        if (E.frasco.est === 'plato') { aviso(i18n.t('El plato está ocupado por el frasco.')); vuelve(); }
+        else irA('balanza');
+    } else if (x > CAL.xl - 10 && x < CAL.xr + 10) {
+        if (E.tapon.est === 'puesto') {
+            const a = vuelve();
+            aviso(i18n.t(a === 'bano' ? 'El calorímetro está tapado: quita antes el tapón de corcho. El cilindro vuelve al baño.' : 'El calorímetro está tapado: quita antes el tapón de corcho.'));
+        } else irA('cal');                                   // soltado delante: entra por la boca y baja despacio
+    } else if (x >= CAL.xr + 10 && (E.tapon.est === 'puesto' || Math.abs(E.tapon.x - X_MESA) > 10)) irA('mesa');
     else {
-        const vuelve = c.previo === 'mesa' && E.tapon.est !== 'puesto' ? 'balanza' : c.previo;
-        irA(vuelve);
-        if (c.T > 40 && vuelve === 'bano') aviso(i18n.t('Ahí no se puede dejar: el cilindro vuelve al baño.'));
+        const a = vuelve();
+        if (c.T > 40 && a === 'bano') aviso(i18n.t('Ahí no se puede dejar: el cilindro vuelve al baño.'));
+    }
+}
+function llegaCilindro() {
+    const c = E.cil;
+    c.est = c.destino; c.rapido = false;
+    c.dentro = c.est === 'bano' || c.est === 'cal' ? c.est : null;
+    if (c.est === 'cal' && E.cal.agua <= 1) aviso(i18n.t('El calorímetro está vacío: el cilindro no tiene agua a la que dar su calor.'));
+    if (c.est === 'balanza' && c.mojado && c.gotas > 0.03 && !(guiada() && CU.ok.mm)) {
+        E.reg.mojado = true;
+        const msg = i18n.t('Has puesto en la balanza el cilindro mojado: las gotas de agua también pesan y esa ya no es la masa del metal. El cilindro se pesa seco, antes de meterlo en el baño. Hay que empezar de nuevo (↺).');
+        aviso(msg);
+        if (guiada()) { CU.tec = { tipo: 'revisa', msg }; renderCuaderno(); }
     }
 }
 function avanzarCilindro(dt) {
     const c = E.cil;
     if (c.est === 'aire') {
         const x0 = c.x, y0 = c.y;
-        moverCilindro(c.tx, c.tb);
+        moverCilindro(c.tx, c.tb, dt);
         // La mano manda y el cilindro cuelga: si se acelera de lado, se queda atrás como un péndulo
         const vx = (c.x - x0) / Math.max(dt, .004), vy = (c.y - y0) / Math.max(dt, .004);
         const ax = (vx - c.vx) / Math.max(dt, .004), ay = (vy - c.vy) / Math.max(dt, .004);
         c.vx = vx; c.vy = vy;
-        const b = c.y + c.L, libre = b < sueloEn(c.x, MITAD + 14) - 16;
+        const libre = c.dentro !== 'cal' && c.y + c.L < (c.dentro === 'bano' ? B_BANO : APOYO) - 16;
         if (libre && !REDUCIDO) {
             const Lp = HILO + c.L / 2, h = dt / 2;
             for (let i = 0; i < 2; i++) { c.om += (-19600 / Lp * Math.sin(c.ang) - clamp(ax, -30000, 30000) / Lp * Math.cos(c.ang) - 3.2 * c.om) * h; c.ang = clamp(c.ang + c.om * h, -.55, .55); }
@@ -403,8 +457,12 @@ function avanzarCilindro(dt) {
             const d = c.ruta[0], b = c.y + c.L, dx = d[0] - c.x, dy = d[1] - b, dist = Math.hypot(dx, dy);
             if (dist <= paso) { c.x = d[0]; c.y = d[1] - c.L; c.ruta.shift(); paso -= dist; }
             else { c.x += dx / dist * paso; c.y += dy / dist * paso; paso = 0; }
+            // entra y sale por la boca: cambia de capa al cruzar el borde
+            const bb = c.y + c.L;
+            if (c.dentro && bb <= BORDE[c.dentro]() + 10) c.dentro = null;
+            if (!c.dentro && BORDE[c.destino] && Math.abs(c.x - SITIOS[c.destino]().x) < .5 && bb > BORDE[c.destino]() + 12) c.dentro = c.destino;
         }
-        if (!c.ruta.length) { c.est = c.destino; c.rapido = false; if (c.est === 'cal' && E.cal.agua <= 1) aviso(i18n.t('El calorímetro está vacío: el cilindro no tiene agua a la que dar su calor.')); }
+        if (!c.ruta.length) llegaCilindro();
     }
 }
 
@@ -476,14 +534,20 @@ function ponerPotencia(n) {
 function mandoAgitador() { E.mandoAgita = 0; aviso(i18n.t('Aquí no hace falta: el agua que hierve se remueve sola y en el vaso no hay imán.')); }
 function teclaBalanza(cual) {
     const B = E.bal;
-    if (cual === 'on') { B.on = !B.on; B.tara = B.on ? pesoEnPlato() : 0; B.pantalla = 0; anunciar(i18n.t(B.on ? 'Balanza encendida: se pone a cero con lo que tenga encima.' : 'Balanza apagada.')); }
-    else if (B.on) { B.tara = pesoEnPlato(); B.pantalla = 0; anunciar(i18n.t('Tara: la balanza marca cero con lo que tiene encima.')); }
+    if (cual === 'on') {
+        // recién encendida no marca cero: hace falta TARA
+        B.on = !B.on; B.tara = -desvioBalanza(); B.tarada = false; B.pantalla = B.on ? pesoEnPlato() - B.tara : 0;
+        anunciar(i18n.t(B.on ? 'Balanza encendida. No marca cero: pulsa TARA.' : 'Balanza apagada.'));
+    }
+    else if (B.on) { B.tara = pesoEnPlato(); B.tarada = true; B.pantalla = 0; anunciar(i18n.t('Tara: la balanza marca cero con lo que tiene encima.')); }
+    else aviso(i18n.t('La balanza está apagada: enciéndela con ON.'));
     visto.bal = null;
 }
 function teclaTermo(cual) {
     const D = E.dig;
-    if (cual === 'on') { D.on = !D.on; anunciar(i18n.t(D.on ? 'Termómetro encendido.' : 'Termómetro apagado.')); }
-    else if (D.on) {
+    if (cual === 'on') { D.on = !D.on; D.pantalla = Math.round(D.tSonda * 10) / 10; D.quietas = 0; D.estable = false; anunciar(i18n.t(D.on ? 'Termómetro encendido.' : 'Termómetro apagado.')); }
+    else if (!D.on) aviso(i18n.t('El termómetro digital está apagado: enciéndelo con ON.'));
+    else {
         D.pantalla = Math.round(D.tSonda * 10) / 10; D.hold = ahora + 900;
         if (E.curso === 'bach' && E.cal.agua > 1) { puntoCurva(); anunciar(i18n.t('Punto apuntado en la curva: {T} °C.', { T: i18n.num(D.pantalla, 1) })); }
         else anunciar(i18n.t('Lectura congelada: {T} °C.', { T: i18n.num(D.pantalla, 1) }));
@@ -527,9 +591,8 @@ function tic(t) {
     if (E.corte < 1) { E.corte = REDUCIDO ? 1 : clamp((t - corteIni) / 1100, 0, 1); K.calCorte(CAL, 1 - Math.pow(1 - E.corte, 3)); }
     if (!E.bloqueado) {
         // el tiempo corre × 10 mientras se espera y a su ritmo real mientras el cilindro caliente va por el aire
-        E.factor = (c.est === 'aire' || c.est === 'viaja') && c.T > 40 ? 1 : 10;
-        // el frasco, ya en su sitio tras el calorímetro, se aprieta manteniéndolo pulsado sin moverlo
-        if (arrastre && arrastre.que === 'frasco' && arrastre.era === 'vierte' && !arrastre.movido && E.frasco.est === 'vierte' && ahora - arrastre.t0 > 220) E.frasco.aprieta = true;
+        // y también recién metido en el calorímetro, hasta que se pone el tapón (da tiempo a taparlo)
+        E.factor = ((c.est === 'aire' || c.est === 'viaja') && c.T > 40) || (E.mezcla && E.tapon.est !== 'puesto' && E.tLab - E.mezcla.t < 40) ? 1 : 10;
         avanzarCilindro(dt);
         const frascoMueve = avanzarFrasco(dt);
         avanzarAgitador(dt);
@@ -543,7 +606,7 @@ function tic(t) {
         } catch (err) { console.error(err); }
 
         if (cambia('crono', Math.floor(E.tLab) + '|' + E.factor)) renderCrono();
-        if (cambia('bal', [E.bal.on, Math.round(E.bal.pantalla * 10), E.bal.estable, E.bal.tara !== 0].join('|'))) renderBalanza();
+        if (cambia('bal', [E.bal.on, Math.round(E.bal.pantalla * 10), E.bal.estable, E.bal.tarada].join('|'))) renderBalanza();
         if (cambia('placa', [E.pot, E.tBano > 45, E.mandoCalor.toFixed(3), E.mandoAgita.toFixed(3)].join('|'))) renderPlaca();
         const bano = cambia('bano', [Math.round(nivelBano() * 2), Math.round(fuerzaHervor() * 3), E.tBano > 80, Math.round(Math.max(0, E.tBano - 60) / 9)].join('|'));
         if (bano) renderBano();
@@ -553,17 +616,18 @@ function tic(t) {
         if (frascoMueve || cambia('frasco', [E.frasco.est, E.frasco.x.toFixed(1), E.frasco.y.toFixed(1), Math.round(E.frasco.agua)].join('|'))) renderFrasco();
         const cambiaChorro = cambia('fluye', !!E.fluye);
         if (E.fluye || cambiaChorro) renderChorro();
-        if (cambia('calAgua', [Math.round(nivelCal() * 2), Math.round((E.cal.tCapa - E.cal.tFondo) * 4), c.est].join('|'))) renderCalAgua();
+        if (cambia('calAgua', [Math.round(nivelCal() * 2), Math.round((E.cal.tCapa - E.cal.tFondo) * 4), c.est, c.dentro].join('|'))) renderCalAgua();
         if (cambia('agit', E.agit.ag.toFixed(1))) renderAgitador();
         if (cambia('boca', [E.tapon.est, E.tapon.x.toFixed(1), E.tapon.y.toFixed(1), c.est === 'cal'].join('|'))) renderBoca();
         if (cambia('dig', [E.dig.on, E.dig.pantalla, E.dig.estable, ahora < E.dig.hold].join('|'))) renderTermoDigital();
-        if (cambia('cil', [c.est, c.x.toFixed(1), c.y.toFixed(1), c.ang.toFixed(3), Math.round(c.gotas * 12), Math.round(Math.max(0, c.T - 55) / 6), E.tapon.est].join('|'))) renderCilindro();
+        if (cambia('cil', [c.est, c.x.toFixed(1), c.y.toFixed(1), c.ang.toFixed(3), Math.round(c.gotas * 12), Math.round(Math.max(0, c.T - 55) / 6), E.tapon.est, c.dentro].join('|'))) renderCilindro();
         if (E.particulas.length || E.charcos.length || cambia('gotas', 0)) { renderGotas(); if (!E.particulas.length && !E.charcos.length) visto.gotas = 0; else visto.gotas = 1; }
         const cogiendo = arrastre && (arrastre.que === 'cil' || arrastre.que === 'frasco' || arrastre.que === 'tapon');
-        const vistaViva = !cogiendo && c.est !== 'viaja' && (!guiada() || pasoActual() === 4 || (arrastre && arrastre.que === 'ojo') || document.activeElement === capa.ojo);
+        const vistaViva = !cogiendo && c.est !== 'viaja' && (!guiada() || pasoActual() === 5 || (arrastre && arrastre.que === 'ojo') || document.activeElement === capa.ojo);
         if (cambia('vista', vistaViva + '|' + !!cogiendo)) capa.vista.setAttribute('opacity', vistaViva ? 1 : cogiendo ? .22 : .45);
         capa.fantasma.setAttribute('opacity', arrastre && arrastre.que === 'frasco' && E.frasco.est === 'aire' ? 1 : 0);
-        if (cambia('pulso', objetoDelPaso())) renderPulso(posPulso(objetoDelPaso()));
+        if (cambia('pulso', objetoDelPaso() + (objetoDelPaso() === 'ojo' ? E.ojo : ''))) renderPulso(posPulso(objetoDelPaso()));
+        if (guiada() && cambia('sub', subPaso())) renderGuion();
     }
     renderChip();
     requestAnimationFrame(tic);
@@ -573,20 +637,23 @@ function objetoDelPaso() {
     if (arrastre) return '';
     if (!E.gafas) return 'gafas';
     if (!guiada()) return '';
-    const p = pasoActual(), c = E.cil, F = E.frasco, T = E.tapon;
-    if (p === 1) return c.est === 'mesa' ? 'cil' : '';
-    if (p === 2) return c.est === 'balanza' || c.est === 'mesa' ? 'cil' : '';
+    const p = pasoActual(), c = E.cil, F = E.frasco, T = E.tapon, B = E.bal;
+    if (E.reg.mojado) return '';
+    if (p === 1) return !B.on ? 'balOn' : c.est !== 'mesa' ? '' : Math.abs(B.pantalla) > 0.05 ? 'tara' : 'cil';
+    if (p === 2) return E.pot === 0 ? 'mandoCalor' : c.est === 'balanza' || c.est === 'mesa' ? 'cil' : '';
     if (p === 3) {
-        if (CU.ok.ma) return E.cal.agua > 1 && T.est !== 'puesto' ? 'tapon' : '';
-        if (E.cal.agua < 100) {
+        if (!B.on) return 'balOn';
+        if (E.cal.agua < aguaMinima()) {
             if (F.est === 'casa') return 'frasco';
-            if (F.est === 'plato') return Math.abs(E.bal.pantalla) > 0.05 ? 'tara' : T.est === 'puesto' ? 'tapon' : 'frasco';
+            if (F.est === 'plato') return E.cal.agua < 1 && Math.abs(B.pantalla) > 0.05 ? 'tara' : T.est === 'puesto' ? 'tapon' : 'frasco';
             if (F.est === 'vierte') return T.est === 'puesto' ? 'tapon' : 'frasco';
         } else if (F.est === 'vierte') return 'frasco';
         return '';
     }
-    if (p === 5) return T.est === 'puesto' && c.est === 'bano' ? 'tapon' : c.est === 'bano' ? 'cil' : '';
-    if (p === 6) return T.est !== 'puesto' ? 'tapon' : !mezclado() && E.agit.act < .2 ? 'pomo' : '';
+    if (p === 4) return E.dig.on ? '' : 'digOn';
+    if (p === 5) return c.est === 'bano' && banoQuieto() && c.segBano >= MIN_BANO && !ojoBien() ? 'ojo' : '';
+    if (p === 6) return T.est === 'puesto' && c.est === 'bano' ? 'tapon' : c.est === 'bano' ? 'cil' : '';
+    if (p === 7) return T.est !== 'puesto' ? 'tapon' : !mezclado() && E.agit.act < .2 ? 'pomo' : '';
     return '';
 }
 function posPulso(q) {
@@ -596,6 +663,10 @@ function posPulso(q) {
         cil: { x: c.x, y: c.y + c.L / 2, r: 44 },
         frasco: F.est === 'vierte' ? { x: F.x + 26, y: F.y - 290 * ESC_F, r: 30 } : { x: F.x + (F.est === 'casa' ? 30 : 0), y: F.y - 250 * ESC_F, r: 34 },
         tara: { x: XB + 81, y: APOYO - 25, r: 24 },
+        balOn: { x: XB + 44, y: APOYO - 25, r: 22 },
+        mandoCalor: { x: MANDOS.calor.x, y: MANDOS.calor.y, r: 36 },
+        digOn: { x: TD.x0 + 27.5, y: TD.y0 + 98, r: 24 },
+        ojo: { x: OJO_X, y: K.yTermo(YTB, E.ojo), r: 34 },
         tapon: T.est === 'puesto' ? { x: XC, y: CAL.tapa - 14, r: 34 } : { x: T.x, y: T.y - 18, r: 34 },
         pomo: { x: CAL.pomo[0], y: CAL.pomo[1], r: 22 },
     }[q] || null;
@@ -621,6 +692,8 @@ function objetoEn(q, e) {
     const tx = T.est === 'puesto' ? XC : T.x, ty = T.est === 'puesto' ? CAL.tapa + 14 : T.y;
     if (Math.abs(q.x - tx) < 36 && q.y > ty - 46 && q.y < ty + 4) return 'tapon';
     if (Math.hypot(q.x - CAL.pomo[0], q.y - CAL.pomo[1]) < 24) return 'pomo';
+    // las teclas de la balanza quedan bajo la zona del frasco cuando está en su sitio: se buscan por su sitio
+    if (q.y > APOYO - 42 && q.y < APOYO - 8) { if (q.x > XB + 27 && q.x < XB + 60) return 'balOn'; if (q.x >= XB + 60 && q.x < XB + 104) return 'balTara'; }
     if (en(capa.ojo)) return 'ojo';
     if (en(capa.gafas)) return 'gafas';
     if (en(capa.teclaOn)) return 'balOn';
@@ -655,6 +728,7 @@ function prepararPuntero() {
         else if (que === 'frasco') {
             if (sinGafas()) return;
             arrastre = { que, dx: q.x - F.x, dy: q.y - F.y, era: F.est, t0: ahora };
+            if (F.est === 'vierte') F.aprieta = true;          // con la punta sobre la boca, apretarlo es echar agua
         }
         else if (que === 'mandoCalor' || que === 'mandoAgita') { if (sinGafas()) return; arrastre = { que: 'mando', cual: que === 'mandoCalor' ? 'calor' : 'agita' }; }
         else if (que) arrastre = { que };
@@ -682,7 +756,7 @@ function prepararPuntero() {
         else if (a.que === 'tapon') { T.est = 'aire'; T.x = clamp(q.x - a.dx, 34, W - 34); T.y = clamp(q.y - a.dy, 60, APOYO); }
         else if (a.que === 'frasco') {
             const x = clamp(q.x - a.dx, 60, W - 60), y = clamp(q.y - a.dy, 300, APOYO);
-            if (Math.hypot(x - POSE_F.x, y - POSE_F.y) < (F.est === 'vierte' ? 90 : 62)) { F.est = 'vierte'; F.x = POSE_F.x; F.y = POSE_F.y; if (a.era !== 'vierte') F.aprieta = true; }
+            if (Math.hypot(x - POSE_F.x, y - POSE_F.y) < (F.est === 'vierte' ? 110 : 84)) { F.est = 'vierte'; F.x = POSE_F.x; F.y = POSE_F.y; F.aprieta = a.era !== 'vierte' || Math.hypot(q.x - a.x0, q.y - a.y0) < 18; }   // si se tira de él para llevárselo, deja de echar
             else { F.est = 'aire'; F.x = x; F.y = y; F.aprieta = false; }
         } else if (a.que === 'mando') {
             const v = valorMando(a.cual, q);
@@ -705,7 +779,8 @@ function prepararPuntero() {
         else if (a.que === 'pomo') { if (!a.movido) agitarSolo(); }
         else if (a.que === 'frasco') {
             F.aprieta = false;
-            if (F.est === 'aire') frascoA(Math.abs(F.x - XB) < 80 && F.y < APOYO - 20 ? 'plato' : Math.abs(F.x - XB) < 60 ? 'plato' : Math.hypot(F.x - POSE_F.x, F.y - POSE_F.y) < 110 ? 'vierte' : a.era === 'plato' && Math.abs(F.x - XF) > 60 ? 'plato' : 'casa');
+            if (F.est === 'aire') frascoA(Math.abs(F.x - XB) < 80 && F.y < APOYO - 20 ? 'plato' : Math.abs(F.x - XB) < 60 ? 'plato' : Math.hypot(F.x - POSE_F.x, F.y - POSE_F.y) < 130 ? 'vierte' : a.era === 'plato' && Math.abs(F.x - XF) > 60 ? 'plato' : 'casa');
+            else if (F.est === 'vierte' && ahora - a.t0 < 350 && E.tapon.est !== 'puesto' && !E.mezcla && F.agua > 0 && E.cal.agua < 235) aviso(i18n.t('Sale agua mientras lo aprietas: mantén pulsado el frasco.'));
             else if (!a.movido && a.era !== 'vierte') aviso(i18n.t(a.era === 'casa' ? 'Lleva el frasco al plato de la balanza para pesarlo, o detrás del calorímetro para echar agua.' : 'Pulsa TARA y lleva el frasco detrás del calorímetro, con la punta sobre la boca.'));
         }
         else if (a.que === 'mando') {
@@ -825,7 +900,7 @@ function prepararControles() {
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) cerrar(); });
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
-        if (!menu.hidden) { cerrar(); bAj.focus(); } else cerrarGrafica();
+        if (!menu.hidden) { cerrar(); bAj.focus(); } else { cerrarGrafica(); cerrarCalculo(); }
     });
     menu.querySelectorAll('.menu-temas button').forEach(b => b.addEventListener('click', () => setTema(b.dataset.tema, true)));
     document.getElementById('btn-azar').addEventListener('click', () => { const l = listaCilindros().filter(m => m !== E.cilindro); elegirCilindro(l[Math.floor(Math.random() * l.length)].id); cerrar(); });
@@ -893,6 +968,7 @@ function arrancar() {
     setTema(E.tema, false);
     prepararControles();
     prepararCuaderno();
+    pintarMuestrario(document.getElementById('libre-muestrario'), false);
     ajustar();
     reiniciar();
     prepararPuntero();

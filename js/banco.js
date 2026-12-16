@@ -132,7 +132,7 @@ function crearLienzo() {
     // ojo y vista ampliada del termómetro del baño
     capa.vista = K.g(svg);
     capa.guia = K.g(capa.vista);
-    K.lupa(capa.vista, { x: LUPA.x, y: LUPA.y, r: LUPA.r, reticula: 'h', fondo: '#eef2f5', titulo: i18n.t('VISTA AMPLIADA ×5'), contenido: c => { capa.lupa = K.g(c); } });
+    K.lupa(capa.vista, { x: LUPA.x, y: LUPA.y, r: LUPA.r, reticula: 'h', fondo: '#eef2f5', titulo: i18n.t('VISTA AMPLIADA 5x'), contenido: c => { capa.lupa = K.g(c); } });
     capa.ojo = K.g(svg);
     interactivo(capa.ojo, i18n.t('Altura del ojo frente al termómetro del baño'), 'slider');
     capa.ojo.setAttribute('aria-orientation', 'vertical');
@@ -157,7 +157,7 @@ function crearLienzo() {
 function renderCrono() {
     vaciar(capa.crono);
     const s = Math.floor(E.tLab), mm = String(Math.floor(s / 60) % 100).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
-    K.crono(capa.crono, { x: 262, y: 112, t: mm + ':' + ss, pared: true, rotulo: i18n.t(E.factor === 1 ? 'TIEMPO × 1' : 'TIEMPO × 10') });
+    K.crono(capa.crono, { x: 262, y: 112, t: mm + ':' + ss, pared: true, rotulo: i18n.t(E.factor === 1 ? 'TIEMPO 1x' : 'TIEMPO 10x') });
 }
 function renderGafas() {
     vaciar(capa.gafasDibujo);
@@ -174,7 +174,7 @@ function renderBalanza() {
     K.lcd(g, x0 + 112, top + 16, (d < -0.05 ? '-' : '') + Math.abs(d).toFixed(1).replace('.', ','), 18);
     K.txt(g, x0 + 122, top + 34, 'g', { 'font-size': 15, 'font-weight': 700, fill: '#161d18' });
     K.el('circle', { cx: x0 + 24, cy: top + 19, r: 2.8, fill: '#161d18', opacity: B.estable ? .9 : .15 }, g);
-    if (B.tara !== 0 && Math.abs(d) < 0.05) K.txt(g, x0 + 19, top + 35, '→0←', { 'font-size': 10, 'font-weight': 700, fill: '#161d18' });
+    if (B.tarada && Math.abs(d) < 0.05) K.txt(g, x0 + 19, top + 35, '→0←', { 'font-size': 10, 'font-weight': 700, fill: '#161d18' });
 }
 const NOMBRE_POT = ['apagada', 'baja', 'media', 'alta'];
 function renderPlaca() {
@@ -191,7 +191,7 @@ function sumergidoBano() {
     if (!enVaso(c)) return 0;
     return Math.max(0, Math.min(c.L - K.CIL_CAB, c.y + c.L - NIV_BANO));
 }
-function enVaso(c) { return c.x > V.xl + 6 && c.x < V.xr - 6 && c.y + c.L > V.yt + 4 && (c.est === 'bano' || c.est === 'aire' || c.est === 'viaja'); }
+function enVaso(c) { return c.dentro === 'bano'; }
 function renderBano() {
     const ya = nivelBano(), f = fuerzaHervor();
     vaciar(capa.agua);
@@ -272,12 +272,12 @@ function fantasmaFrasco() {
 // Altura del agua sobre el fondo del vaso interior (px), contando lo que desaloja el cilindro
 function nivelCal() {
     const c = E.cil, vpx = E.cal.agua * PX_G, k = AREA_CIL / AREA_VASO;
-    if (!(c.x === XC && c.y + c.L > CAL.tapa && (c.est === 'cal' || c.est === 'aire' || c.est === 'viaja'))) return vpx;
+    if (c.dentro !== 'cal') return vpx;
     const hb = Math.max(0, CAL.fondo - (c.y + c.L)), cuerpo = c.L - K.CIL_CAB;
     if (hb >= vpx) return vpx;
     return Math.min((vpx - k * hb) / (1 - k), vpx + k * cuerpo);
 }
-function sumergidoCal() { const c = E.cil; return c.x === XC ? Math.max(0, Math.min(c.L - K.CIL_CAB, nivelCal() - (CAL.fondo - (c.y + c.L)))) : 0; }
+function sumergidoCal() { const c = E.cil; return c.dentro === 'cal' ? Math.max(0, Math.min(c.L - K.CIL_CAB, nivelCal() - (CAL.fondo - (c.y + c.L)))) : 0; }
 function renderCalAgua() {
     const n = nivelCal();
     K.calAgua(CAL, n);
@@ -322,7 +322,7 @@ function renderTermoDigital() {
 // dentro del baño (tras el vidrio), dentro del calorímetro (tras la tapa) o por delante de todo.
 function renderCilindro() {
     const c = E.cil, C = E.cilindro, ang = c.ang * 180 / Math.PI;
-    const enBano = enVaso(c), enCal = c.x === XC && c.y + c.L > CAL.tapa - 4 && c.est !== 'mesa';
+    const enBano = enVaso(c), enCal = c.dentro === 'cal';
     vaciar(capa.cilDibujo); vaciar(capa.cilBano); vaciar(CAL.gDentro); vaciar(capa.hiloBano); vaciar(capa.lazo); vaciar(capa.mano); vaciar(capa.cilVaho);
     const destino = enBano ? capa.cilBano : capa.cilDibujo;
     // la mano: si el cilindro sube mucho, recoge hilo para no salirse del banco

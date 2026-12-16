@@ -25,16 +25,17 @@ const AREA_BANO = Math.PI * 4.5 * 4.5;       // cm²: vaso de 600 mL (Ø 90 mm)
 // El laboratorio está a 94,2 kPa (como en Boyle y Gay-Lussac): el agua hierve a 97,9 °C
 const SALA = { patm: 94.2, tEb: 97.9 };
 
-function cilindro(id, mat, masa, tSala, tAgua) {
+// El agua destilada del frasco lleva horas en el laboratorio: está a la temperatura de la sala
+function cilindro(id, mat, masa, tSala) {
     const m = METALES[mat], alto = masa / (m.rho * AREA_CIL);            // cm
-    return { id, mat, masa, alto, h: alto * 20, tSala, tAgua, guiada: typeof id === 'string' };
+    return { id, mat, masa, alto, h: alto * 20, tSala, tAgua: tSala, guiada: typeof id === 'string' };
 }
 
 // Nivel guiado: para aprender la técnica
 const CILINDROS_GUIADA = [
-    cilindro('A', 'al', 71.3, 21.3, 20.3),
-    cilindro('B', 'acero', 156.6, 21.3, 20.3),
-    cilindro('C', 'laton', 169.6, 21.3, 20.3),
+    cilindro('A', 'al', 71.3, 21.3),
+    cilindro('B', 'acero', 156.6, 21.3),
+    cilindro('C', 'laton', 169.6, 21.3),
 ];
 
 // Nivel libre: el número no dice el metal (el orden está barajado y es siempre el mismo)
@@ -45,5 +46,5 @@ const CILINDROS_LIBRE = (() => {
     let s = 20261212;
     const az = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
     for (let i = todos.length - 1; i > 0; i--) { const j = Math.floor(az() * (i + 1)); [todos[i], todos[j]] = [todos[j], todos[i]]; }
-    return todos.map((q, i) => cilindro(i + 1, q[0], q[1], 20.5 + (i % 5) * 0.4, 19.4 + ((i * 7) % 9) * 0.25));
+    return todos.map((q, i) => cilindro(i + 1, q[0], q[1], 20.5 + (i % 5) * 0.4));
 })();

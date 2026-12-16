@@ -94,7 +94,7 @@
             <section class="hoja solo-guiada cuaderno" id="cuaderno" aria-labelledby="cuaderno-titulo">
                 <div class="cab">
                     <h2 id="cuaderno-titulo">Cuaderno</h2>
-                    <span class="nota" id="cuaderno-nota">Tú escribes; el técnico revisa</span>
+                    <span class="nota" id="cuaderno-nota">Tú apuntas; el técnico revisa</span>
                 </div>
                 <div id="cuaderno-cuerpo" class="cuaderno-cuerpo"></div>
                 <div class="pie" id="cuaderno-pie"></div>
@@ -109,12 +109,23 @@
                     el metal lo decides tú con tu resultado y la tabla de la pared.
                 </p>
                 <div class="campo-libre"><span class="montaje-libre" id="libre-cilindro"></span></div>
-                <p class="texto-libre nota" data-i18n="nota-libre-gestos-cal">Ponte las gafas tocándolas. El cilindro se lleva colgado de su hilo y se sacude con un vaivén. El frasco se lleva al plato y detrás del calorímetro, y allí se aprieta manteniéndolo pulsado. El tapón se toca para quitarlo y ponerlo, y el pomo del agitador sube y baja. El tiempo corre diez veces más deprisa, salvo mientras llevas el cilindro caliente.</p>
+                <p class="texto-libre nota" data-i18n="nota-libre-gestos-cal">Ponte las gafas tocándolas. La balanza, el termómetro digital y la placa empiezan apagados. El cilindro se lleva colgado de su hilo y se sacude con un vaivén. El frasco se lleva al plato y detrás del calorímetro: allí echa agua mientras lo mantienes pulsado. El tapón se toca para quitarlo y ponerlo, y el pomo del agitador sube y baja. El tiempo corre diez veces más deprisa, salvo mientras llevas el cilindro caliente.</p>
+                <h3 class="titulo-muestrario">Muestrario de metales</h3>
+                <div class="muestrario" id="libre-muestrario"></div>
             </section>
         </div>
 
         <!-- Curva de temperatura ampliada, por encima del banco -->
         <div id="velo" class="velo" hidden></div>
+        <!-- Ventana de cálculo: la fórmula y los datos que hay que llevar a su sitio -->
+        <div id="calc" class="sobre calc" role="dialog" aria-labelledby="calc-titulo" hidden>
+            <div class="cabs">
+                <h3 id="calc-titulo">Cálculo</h3>
+                <div class="esp"></div>
+                <button type="button" class="ico" id="calc-cerrar" aria-label="Cerrar el cálculo" title="Cerrar el cálculo">✕</button>
+            </div>
+            <div id="calc-cuerpo"></div>
+        </div>
         <div id="sobre" class="sobre" role="dialog" aria-labelledby="sobre-titulo" hidden>
             <div class="cabs">
                 <h3 id="sobre-titulo">Temperatura del calorímetro</h3>
