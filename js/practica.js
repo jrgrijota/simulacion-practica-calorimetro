@@ -199,6 +199,7 @@ function avanzarTermica(dt) {                               // dt en segundos de
         Object.assign(E.reg, { tSalida: E.tLab, TSalida: c.T, TBano: E.tBano, segBano: c.segBano });
     }
     if (E.tBano > SALA.tEb) E.tBano = SALA.tEb;
+    if (c.T > SALA.tEb) c.T = SALA.tEb;                      // el metal no pasa del punto de ebullición del baño
     E.tVidrio += (E.tBano - E.tVidrio) * Math.min(1, dt / TAU_VIDRIO);
 
     // Calorímetro
@@ -841,6 +842,7 @@ function prepararPuntero() {
         if (hecho) e.preventDefault();
     });
     cont.addEventListener('keyup', e => { if (e.key === ' ' && e.target === capa.frascoZona) E.frasco.aprieta = false; });
+    cont.addEventListener('focusout', e => { if (e.target === capa.frascoZona && !arrastre) E.frasco.aprieta = false; });   // si el foco se va con Espacio pulsado, deja de verter
 }
 
 // ── Botones y cabecera ─────────────────────────────────────
@@ -916,7 +918,7 @@ function prepararControles() {
         else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
     });
     const sello = document.getElementById('sello');
-    if (['en', 'ca', 'eu', 'gl'].includes(i18n.lang)) sello.href = 'https://simulaciencia.es/' + i18n.lang + '/';
+    if (['en', 'ca', 'eu', 'gl', 'va'].includes(i18n.lang)) sello.href = 'https://simulaciencia.es/' + i18n.lang + '/';
 
     // pestañas del móvil
     const pest = p => {
@@ -974,6 +976,7 @@ function arrancar() {
     prepararPuntero();
     window.addEventListener('resize', () => ajustar());
     corteIni = performance.now() + 700;
+    i18n.translateTree(document.body);   // textos fijos de los dibujos SVG, creados después de cargar la página
     requestAnimationFrame(tic);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
