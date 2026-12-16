@@ -44,8 +44,8 @@ const PREGUNTA = [
 
 let CU = {};
 function cuadernoNuevo() {
-    CU = { txt: {}, uni: {}, val: {}, ok: {}, tec: null, comp: {}, compOk: false, aspecto: '', aspOk: false, resp: null, terminado: false,
-        rev: {}, intComp: 0, intAsp: 0, intResp: 0, resp1: null, guionAbierto: false, regla: null, reglaOk: false, teExt: null, tecGraf: null, calc: null };
+    CU = { txt: {}, uni: {}, val: {}, ok: {}, tec: null, comp: {}, compOk: false, resp: null, terminado: false,
+        rev: {}, intComp: 0, intResp: 0, resp1: null, guionAbierto: false, regla: null, reglaOk: false, teExt: null, tecGraf: null, calc: null };
     cerrarGrafica(); cerrarCalculo();
 }
 
@@ -109,7 +109,7 @@ function subPaso() {
         return t(E.curso === 'bach' ? 'Pulsa HOLD cada 15 s para apuntar puntos en la curva. Cuando la temperatura deja de subir, el metal y el agua están en equilibrio: apúntala.' : 'Cuando la temperatura deja de subir, el metal y el agua están en equilibrio: apunta la más alta que marque.');
     }
     if (p === 8) return t(CU.ok.q ? 'Calor que cede el metal = calor que ganan el agua y el calorímetro. Abre el cálculo del calor específico en el cuaderno.' : 'Calor que cede el metal = calor que ganan el agua y el calorímetro. Abre el cálculo del calor ganado en el cuaderno.');
-    if (p === 9) return t('Compara tu valor con la tabla de la pared y el cilindro con el muestrario de metales.');
+    if (p === 9) return t('Compara tu valor con la tabla de la pared: ¿con qué metales es compatible?');
     return '';
 }
 
@@ -270,27 +270,14 @@ function comprobarCompatibles() {
     if (!igual) CU.tec = { tipo: 'revisa', msg: T('Revisa: marca todos los metales de la tabla cuyo valor cae entre {lo} y {hi} J/(kg·K), y solo esos. Si no cae ninguno, no marques ninguno.', { lo, hi }) };
     else {
         CU.compOk = true;
-        if (!esp.length) CU.tec = { tipo: 'revisa', msg: T('Así es: tu valor no encaja con ningún metal de la tabla. Algo ha fallado en la medida.') + ' ' + (causas()[0] ? causas()[0].txt : '') + ' ' + T('Compara el cilindro con el muestrario y di cuál puede ser.') };
-        else if (esp.length === 1) CU.tec = { tipo: 'bien', msg: T('Solo un metal cae dentro de tu intervalo. Comprueba en el muestrario que su aspecto coincide con el del cilindro.') };
-        else CU.tec = { tipo: 'bien', msg: T('Con esta medida no se pueden distinguir: sus calores específicos se parecen más que tu duda. Hace falta otra propiedad: compara el color del cilindro con el muestrario.') };
+        if (!esp.length) CU.tec = { tipo: 'revisa', msg: T('Así es: tu valor no encaja con ningún metal de la tabla. Algo ha fallado en la medida.') + ' ' + (causas()[0] ? causas()[0].txt : '') };
+        else if (esp.length === 1) CU.tec = { tipo: 'bien', msg: T('Solo un metal cae dentro de tu intervalo: tu medida basta para decir de qué es el cilindro.') };
+        else CU.tec = { tipo: 'bien', msg: T('Con esta medida no se pueden distinguir: sus calores específicos se parecen más que tu duda. Para decidir haría falta medir otra propiedad, como la densidad.') };
     }
     anunciar(CU.tec.msg); renderCuaderno(true);
 }
-function elegirAspecto(mat) {
-    const T = (s, v) => i18n.t(s, v), real = E.cilindro.mat, m = metalReal(), c = CU.val.cSI;
-    CU.aspecto = mat;
-    if (!mat) return;
-    CU.intAsp++;
-    if (mat !== real) CU.tec = { tipo: 'revisa', msg: compatibles().includes(mat) ? T('Su valor encaja con el tuyo, pero compara los dos cilindros: el {m} es {a}.', { m: T(METALES[mat].nombre).toLowerCase(), a: T(METALES[mat].aspecto) }) : T('Compara despacio: ese metal no encaja ni con tu valor ni con el aspecto del cilindro.') };
-    else {
-        CU.aspOk = true;
-        const dif = (c - m.c) / m.c * 100;
-        CU.tec = { tipo: 'bien', msg: T('{m}: {a}. En la tabla, {t} J/(kg·K); tu valor queda a un {p} % ({s}).', { m: T(m.nombre), a: T(m.aspecto), t: m.c, p: i18n.num(Math.abs(dif), 1), s: T(dif >= 0 ? 'por encima' : 'por debajo') }) };
-    }
-    anunciar(CU.tec.msg); renderGuion(); renderCuaderno(true);
-}
 function elegirRespuesta(k) {
-    if (pasoActual() !== 9 || !CU.aspOk) return;
+    if (pasoActual() !== 9 || !CU.compOk) return;
     CU.resp = k; CU.intResp++; if (CU.resp1 == null) CU.resp1 = k;
     if (PREGUNTA[k].ok) { CU.terminado = true; CU.tec = null; }
     anunciar(i18n.t(PREGUNTA[k].exp));
@@ -501,9 +488,8 @@ function pintarCuaderno(mantenerFoco) {
             `<div class="fichas" role="group" aria-label="${T('Metales compatibles con tu valor')}">` + ORDEN_TABLA.map(k =>
                 `<button type="button" class="ficha" data-comp="${k}" aria-pressed="${!!CU.comp[k]}" ${CU.compOk ? 'disabled' : ''}>${T(METALES[k].nombre)}</button>`).join('') +
             (CU.compOk ? '' : `<button type="button" class="bot bot-lleno" id="btn-comp">${T('Comprobar')}</button>`) + '</div>';
-        if (CU.compOk) html += `<h3>${T('Compara tu cilindro con el muestrario: ¿cuál es?')}</h3><div class="muestrario elegir" id="muestrario" role="group" aria-label="${T('Muestrario de metales')}"></div>`;
         html += tecHtml() + '</div>';
-        if (CU.aspOk) {
+        if (CU.compOk) {
             const media = (CU.val.t1 + CU.val.t2) / 2;
             const preg = T('El metal estaba a {a} °C y el agua, a {b} °C. ¿Por qué la mezcla se queda en {e} °C y no hacia la mitad, {m} °C?', { a: n1(CU.val.t2), b: n1(CU.val.t1), e: n1(CU.val.te), m: i18n.num(media, 0) });
             html += `<div class="bloque"><h3>${preg}</h3><div class="opciones" role="group" aria-label="${esc(preg)}">` + PREGUNTA.map((o, k) =>
@@ -540,7 +526,6 @@ function pintarCuaderno(mantenerFoco) {
     });
     cuerpo.querySelectorAll('[data-comp]').forEach(b => b.addEventListener('click', () => { CU.comp[b.dataset.comp] = !CU.comp[b.dataset.comp]; b.setAttribute('aria-pressed', !!CU.comp[b.dataset.comp]); }));
     const bc = document.getElementById('btn-comp'); if (bc) bc.addEventListener('click', comprobarCompatibles);
-    pintarMuestrario(document.getElementById('muestrario'), true);
     cuerpo.querySelectorAll('[data-calc]').forEach(b => b.addEventListener('click', () => abrirCalculo(b.dataset.calc)));
     cuerpo.querySelectorAll('[data-resp]').forEach(b => b.addEventListener('click', () => elegirRespuesta(+b.dataset.resp)));
     const ms = document.getElementById('mini-svg');
@@ -555,21 +540,6 @@ function pintarCuaderno(mantenerFoco) {
         if (!destino || destino.readOnly || destino.disabled) destino = cuerpo.querySelector('.caja.activa');
         if (destino && activo !== document.body) destino.focus({ preventScroll: true });
     }
-}
-
-// ── Muestrario de metales ──────────────────────────────────
-// Seis cilindros rotulados para comparar con el de la práctica: el aspecto distingue lo que el
-// calor específico no puede (cobre, cinc y latón tienen casi el mismo).
-function pintarMuestrario(cont, elegir) {
-    if (!cont) return;
-    cont.innerHTML = ORDEN_TABLA.map(k => {
-        const m = METALES[k], nombre = i18n.t(m.nombre), dentro = `<svg viewBox="-28 -1 56 60" width="32" height="34" aria-hidden="true" data-mat="${k}"></svg><span><b>${nombre}</b>${elegir ? '' : `<small>${i18n.t(m.aspecto)}</small>`}</span>`;
-        return elegir
-            ? `<button type="button" class="muestra${CU.aspecto === k ? (CU.aspOk ? ' acierto' : ' fallo') : ''}" data-asp="${k}" ${CU.aspOk ? 'disabled' : ''} aria-label="${esc(nombre + ': ' + i18n.t(m.aspecto))}">${dentro}</button>`
-            : `<div class="muestra">${dentro}</div>`;
-    }).join('');
-    cont.querySelectorAll('svg[data-mat]').forEach(sv => K.cilindro(sv, 0, 0, sv.dataset.mat, 46, null));
-    if (elegir) cont.querySelectorAll('[data-asp]').forEach(b => b.addEventListener('click', () => elegirAspecto(b.dataset.asp)));
 }
 
 // ── Ventana de cálculo ─────────────────────────────────────
@@ -732,11 +702,10 @@ function exportarCSV() {
     MEDIDAS.forEach(m => filas.push(cab.concat([T(m.rot), v(m.id), u(m.id)])));
     filas.push(cab.concat([T('Calor ganado por el agua y el calorímetro'), v('q'), u('q')]));
     filas.push(cab.concat([T('Calor específico del metal'), v('c'), u('c')]));
-    filas.push(cab.concat([T('Metal'), CU.aspOk ? T(METALES[CU.aspecto].nombre) : '', '']));
+    filas.push(cab.concat([T('Metales compatibles'), CU.compOk ? (ORDEN_TABLA.filter(k => CU.comp[k]).map(k => T(METALES[k].nombre)).join(', ') || T('Ninguno')) : '', '']));
     const nRev = Object.keys(CU.rev).reduce((s, k) => s + CU.rev[k], 0);
     filas.push(cab.concat([T('Correcciones del técnico'), nRev, '']));
     filas.push(cab.concat([T('Metales compatibles: intentos'), CU.intComp, '']));
-    filas.push(cab.concat([T('Muestrario: intentos'), CU.intAsp, '']));
     filas.push(cab.concat([T('Pregunta final: primera respuesta'), CU.resp1 == null ? '' : T(PREGUNTA[CU.resp1].txt || PREGUNTA[CU.resp1].t || ''), '']));
     filas.push(cab.concat([T('Pregunta final: intentos'), CU.intResp, '']));
     if (CU.reglaOk) filas.push(cab.concat([T('Temperatura de equilibrio extrapolada'), i18n.num(CU.teExt, 1), '°C']));

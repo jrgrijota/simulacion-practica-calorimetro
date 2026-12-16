@@ -15,8 +15,7 @@ está en español.
   tara. El alumno escribe cada medida **con su unidad** y un técnico de laboratorio la revisa. Los cálculos se hacen
   en una ventana: se ve la fórmula y hay que llevar cada dato a su hueco; al acertar se explican las cifras
   significativas y el resultado pasa al cuaderno. Cilindros A (aluminio), B (acero) y C (latón). Al final marca con
-  qué metales de la tabla es compatible su resultado, compara el cilindro con un muestrario de metales y responde a
-  una pregunta de cierre.
+  qué metales de la tabla es compatible su resultado y responde a una pregunta de cierre.
 - **Libre (con guion en papel):** 30 cilindros numerados (6 metales con 5 masas cada uno). La práctica no comprueba
   nada; la clave se puede sacar de `js/cilindros.js`.
 - **ESO / Bachillerato:** en la ESO la sonda dibuja sola la curva de temperatura; en Bachillerato los puntos se

@@ -1018,7 +1018,6 @@ function arrancar() {
     setTema(E.tema, false);
     prepararControles();
     prepararCuaderno();
-    pintarMuestrario(document.getElementById('libre-muestrario'), false);
     ajustar();
     reiniciar();
     prepararPuntero();

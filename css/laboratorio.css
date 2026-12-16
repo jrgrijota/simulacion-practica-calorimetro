@@ -471,21 +471,6 @@ body.movil .dato small, body.movil .dato em { font-size: 12px; }
 body.movil .dato b { font-size: 15px; }
 body.movil .sobre.calc { padding: 10px; }
 
-/* Muestrario de metales */
-.muestrario { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 3px 14px 8px; }
-.muestra { display: flex; align-items: center; gap: 5px; padding: 3px 5px; border: 1.5px solid var(--linea); border-radius: 9px; background: #f4f6f8; color: #14202b; text-align: left; min-width: 0; }
-.muestra svg { flex: none; }
-.muestra span { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.muestra b { font-size: 15px; font-weight: 650; }
-.muestra small { font-size: 15px; color: #55616b; }
-button.muestra:hover:not(:disabled) { border-color: var(--toque); background: #fff; }
-button.muestra:disabled { cursor: default; opacity: .6; }
-.muestra.acierto { border-color: var(--bien); background: #eaf6ee; opacity: 1 !important; }
-.muestra.fallo { border-color: var(--ojo); background: #fff4e5; }
-.titulo-muestrario { margin: 0; padding: 10px 14px 4px; font-size: 15px; font-weight: 700; color: var(--tinta); }
-#libre .muestrario { grid-template-columns: repeat(2, 1fr); }
-body.movil .muestra b { font-size: 13px; }
-body.movil .muestra small { font-size: 12px; }
 
 /* Tecla para el símbolo del grado junto a la unidad de las temperaturas */
 .tecla-grado { width: 26px; height: 28px; margin-left: 3px; padding: 0; border: 1px solid var(--punteada); border-radius: 6px; background: transparent; color: inherit; font: 700 17px/1 inherit; cursor: pointer; vertical-align: middle; }
