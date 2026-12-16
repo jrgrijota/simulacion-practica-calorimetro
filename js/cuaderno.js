@@ -159,9 +159,10 @@ function comprobar(id) {
 
     if (id === 'mm' || id === 'ma') {
         if (u === 'kg') { revisa(T('La balanza marca gramos: apunta lo que lees, en g. A kilogramos pasarás al calcular.')); return hecho(); }
-        if (u === 'gr' || u === 'grs' || u === 'gs') { revisa(T('El símbolo del gramo es una g sola, sin más letras ni punto.')); return hecho(); }
-        if (u !== 'g') { revisa(T('Revisa la unidad: la balanza mide la masa en gramos (g).')); return hecho(); }
         if (uTal === 'G') { revisa(T('El símbolo del gramo se escribe con minúscula: g.')); return hecho(); }
+        if (u === 'gr' || u === 'grs' || u === 'gs' || uTal === 'g.') { revisa(T('El símbolo del gramo es una g sola, sin más letras ni punto.')); return hecho(); }
+        if (u !== 'g') { revisa(T('Revisa la unidad: la balanza mide la masa en gramos (g).')); return hecho(); }
+        if (uTal !== 'g') { revisa(T('Escribe la unidad con su símbolo, no con la palabra: g.')); return hecho(); }
         if (!B.on) { revisa(T('La balanza está apagada: enciéndela con ON.')); return hecho(); }
     }
     if (id === 't1' || id === 't2' || id === 'te') {
@@ -169,6 +170,8 @@ function comprobar(id) {
         if (u === '' || u === 'grados') { revisa(T('Grados, ¿de qué escala? Los termómetros miden en grados Celsius: escribe °C.')); return hecho(); }
         if (u !== 'c') { revisa(T('Revisa la unidad: los termómetros miden en grados Celsius (°C).')); return hecho(); }
         if (/^c$/i.test(uTal)) { revisa(T('Falta el circulito del grado: el símbolo es °C. La C sola es otra unidad, el culombio.')); return hecho(); }
+        if (/^[°º] ?c$/.test(uTal)) { revisa(T('La C de Celsius se escribe con mayúscula: °C.')); return hecho(); }
+        if (!/^[°º] ?C$/.test(uTal)) { revisa(T('Escribe la unidad con su símbolo, no con palabras: °C.')); return hecho(); }
     }
 
     if (id === 'mm') {
@@ -474,7 +477,8 @@ function pintarCuaderno(mantenerFoco) {
         if (ab) primera = false;
         const at = ok ? 'readonly' : ab ? '' : 'disabled';
         return `<input id="dato-${id}" class="caja${ok ? ' hecha' : act ? ' activa' : ''}" type="text" inputmode="decimal" autocomplete="off" aria-label="${esc(T(rot))}: ${T('valor')}" value="${esc(CU.txt[id] || '')}" ${at}>` +
-            `<input id="uni-${id}" class="caja uni${ok ? ' hecha' : ''}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${esc(T(rot))}: ${T('unidad')}" placeholder="${act ? esc(ej) : ''}" value="${esc(CU.uni[id] || '')}" ${at}>`;
+            `<input id="uni-${id}" class="caja uni${ok ? ' hecha' : ''}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${esc(T(rot))}: ${T('unidad')}" placeholder="${act ? esc(ej) : ''}" value="${esc(CU.uni[id] || '')}" ${at}>` +
+            (act && id[0] === 't' ? `<button type="button" class="tecla-grado" data-grado="${id}" title="${T('Escribir el símbolo del grado')}" aria-label="${T('Escribir el símbolo del grado')}">°</button>` : '');
     };
     let html = `<table class="t3 cal"><thead><tr><th scope="col">${T('Medida')}</th><th scope="col">${T('Valor y unidad')}</th></tr></thead><tbody>` +
         MEDIDAS.map(m => `<tr${abierto(m.id, paso) ? ' class="act"' : ''}><th scope="row">${T(m.html)}</th><td>${cajas(m.id, m.rot, T('unidad'))}</td></tr>`).join('') + '</tbody></table>';
@@ -518,6 +522,10 @@ function pintarCuaderno(mantenerFoco) {
     cuerpo.innerHTML = html;
     pie.innerHTML = `<span class="nota">${T('c del agua')}: ${C_AGUA} J/(kg·K)</span><button type="button" class="bot" id="btn-csv">⤓ ${T('Exportar CSV')}</button>`;
 
+    cuerpo.querySelectorAll('[data-grado]').forEach(b => {
+        b.addEventListener('mousedown', ev => ev.preventDefault());   // que la casilla no pierda el foco (y no se compruebe a medias)
+        b.addEventListener('click', () => { const u = document.getElementById('uni-' + b.dataset.grado); u.value = '°' + u.value.replace(/[°º]/g, ''); CU.uni[b.dataset.grado] = u.value; u.focus(); u.setSelectionRange(u.value.length, u.value.length); });
+    });
     cuerpo.querySelectorAll('input.caja').forEach(inp => {
         const uni = inp.id.startsWith('uni-'), id = inp.id.slice(uni ? 4 : 5);
         inp.addEventListener('input', () => { if (uni) CU.uni[id] = inp.value; else CU.txt[id] = inp.value; });

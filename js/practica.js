@@ -708,7 +708,14 @@ function objetoEn(q, e) {
     if (Math.abs(q.x - tx) < 36 && q.y > ty - 46 && q.y < ty + 4) return 'tapon';
     if (Math.hypot(q.x - CAL.pomo[0], q.y - CAL.pomo[1]) < 24) return 'pomo';
     // las teclas de la balanza quedan bajo la zona del frasco cuando está en su sitio: se buscan por su sitio
-    if (q.y > APOYO - 42 && q.y < APOYO - 8) { if (q.x > XB + 27 && q.x < XB + 60) return 'balOn'; if (q.x >= XB + 60 && q.x < XB + 104) return 'balTara'; }
+    // en el móvil son pequeñas para un dedo: su zona se agranda
+    const mv = document.body.classList.contains('movil'), my = mv ? 16 : 0;
+    if (q.y > APOYO - 42 - my && q.y < APOYO - 8 + my) { if (q.x > XB + 27 - my && q.x < XB + 60) return 'balOn'; if (q.x >= XB + 60 && q.x < XB + 104 + my / 2) return 'balTara'; }
+    if (mv) {
+        const cerca = g => { if (!g) return 1e9; const r = g.getBoundingClientRect(), dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom); return Math.hypot(dx, dy); };
+        const dOn = cerca(TD.on), dHold = cerca(TD.hold);
+        if (Math.min(dOn, dHold) < 9) return dOn <= dHold ? 'digOn' : 'digHold';
+    }
     if (en(capa.ojo)) return 'ojo';
     if (en(capa.gafas)) return 'gafas';
     if (en(capa.teclaOn)) return 'balOn';
