@@ -34,6 +34,7 @@ function interactivo(g, rotulo, rol) {
     g.setAttribute('tabindex', '0');
     g.setAttribute('role', rol || 'button');
     g.setAttribute('aria-label', rotulo);
+    if (rol === 'slider') { g.setAttribute('aria-valuenow', '0'); g.setAttribute('aria-valuetext', rotulo); } // un slider necesita valor (axe)
 }
 function marcoFoco(g, x, y, w, h, r) {
     return K.el('rect', { class: 'foco', x, y, width: w, height: h, rx: r || 8, fill: 'none', stroke: '#005a80', 'stroke-width': 3, 'stroke-dasharray': '7 4' }, g);
